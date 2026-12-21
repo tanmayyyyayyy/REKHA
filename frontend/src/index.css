@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+:root {
+  --rekha-cream: #F7F3E9;
+  --rekha-navy: #151A2D;
+  --rekha-red: #CF3A36;
+  --rekha-gold: #E39F1F;
+}
+
+body {
+  background-color: var(--rekha-cream);
+  color: var(--rekha-navy);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+h1, h2, h3, .font-serif-rekha {
+  font-family: Georgia, "Times New Roman", serif;
+}
+
