@@ -11,6 +11,7 @@ import {
   PhoneCall,
   AlertOctagon,
   X,
+  Menu,
 } from "lucide-react";
 import RekhaLogo from "./RekhaLogo";
 
@@ -28,6 +29,7 @@ const NAV = [
 export default function SidebarLayout({ title, subtitle, lang = "en", children }) {
   const [collapsed, setCollapsed] = useState(false);
   const [sosOpen, setSosOpen] = useState(false);
+  const [mobileMenu, setMobileMenu] = useState(false);
   const [healthy, setHealthy] = useState(null);
 
   useEffect(() => {
@@ -38,6 +40,50 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col md:flex-row">
+      {/* Mobile Header */}
+      <div className="md:hidden bg-white border-b border-[#151A2D]/10 px-4 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <img src="/rekha-logo-ui.png" alt="REKHA" className="w-8 h-8 object-contain" />
+          <span className="font-bold text-base text-[#0F172A]">REKHA</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSosOpen(true)}
+            className="px-2.5 py-1.5 rounded-lg bg-[#B91C1C] text-white text-xs font-bold cursor-pointer"
+          >
+            1930
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileMenu((m) => !m)}
+            className="p-2 rounded-lg border border-[#CBD5E1] text-[#0F172A] cursor-pointer"
+            aria-label="Toggle Menu"
+          >
+            {mobileMenu ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+          </button>
+        </div>
+      </div>
+      {mobileMenu && (
+        <nav className="md:hidden bg-white border-b border-[#151A2D]/10 px-4 py-2 space-y-1">
+          {NAV.map(({ to, label, hi, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === "/" || to === "/check"}
+              onClick={() => setMobileMenu(false)}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium ${
+                  isActive ? "bg-[#1D4ED8] text-white" : "text-[#0F172A]/80"
+                }`
+              }
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              <span>{lang === "hi" ? hi : label}</span>
+            </NavLink>
+          ))}
+        </nav>
+      )}
       {/* Enterprise Sidebar */}
       <aside
         className={`hidden md:flex flex-col justify-between bg-white border-r border-[#151A2D]/10 transition-all duration-200 ${
