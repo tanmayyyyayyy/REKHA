@@ -10,12 +10,22 @@ export default function DemoPage() {
   const [selected, setSelected] = useState("demo1_fake_collect");
   const [step, setStep] = useState(0);
   const [assessment, setAssessment] = useState(null);
+  const [bankFeedLoaded, setBankFeedLoaded] = useState(false);
 
   useEffect(() => {
     fetch(`${API}/api/scenarios`)
       .then((r) => r.json())
       .then(setScenarios)
       .catch(() => {});
+    const tok = localStorage.getItem("rekha_token");
+    if (tok) {
+      fetch(`${API}/api/bank-feed`, { headers: { Authorization: `Bearer ${tok}` } })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && d.loaded > 0) setBankFeedLoaded(true);
+        })
+        .catch(() => {});
+    }
   }, []);
 
   const runAssessment = async (key) => {
@@ -76,6 +86,26 @@ export default function DemoPage() {
               }`}
             >
               Demo 1: Fake Collect
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const tok = localStorage.getItem("rekha_token");
+                if (!tok) return;
+                const ep = bankFeedLoaded ? "/api/bank-feed/clear" : "/api/bank-feed/load-coercion";
+                const r = await fetch(`${API}${ep}`, {
+                  method: "POST",
+                  headers: { Authorization: `Bearer ${tok}` },
+                });
+                if (r.ok) setBankFeedLoaded(!bankFeedLoaded);
+              }}
+              className={`px-3 py-2 rounded-lg text-xs font-semibold border cursor-pointer ${
+                bankFeedLoaded
+                  ? "bg-[#FEF3C7] text-[#92400E] border-[#92400E]/30"
+                  : "bg-white text-[#0F172A] border-[#0F172A]/15"
+              }`}
+            >
+              {bankFeedLoaded ? "72h Bank Feed: Loaded (Clear)" : "72h Bank Feed: Load Events"}
             </button>
             <button
               onClick={() => handleSelect("demo2_digital_arrest")}

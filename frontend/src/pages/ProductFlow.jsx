@@ -169,13 +169,20 @@ export function ProductHome() {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(false);
   const [reminder, setReminder] = useState("");
-  const [bankFeedLoaded, setBankFeedLoaded] = useState(false);
   const qrRef = useRef(null);
   const t = COPY[lang];
+  const token = typeof window !== "undefined" ? localStorage.getItem("rekha_token") : null;
 
   const loadHistory = () => {
-    fetch(`${API}/api/checks`)
-      .then((r) => r.json())
+    const tok = localStorage.getItem("rekha_token");
+    if (!tok) {
+      setHistory([]);
+      return;
+    }
+    fetch(`${API}/api/checks`, {
+      headers: { Authorization: `Bearer ${tok}` },
+    })
+      .then((r) => (r.ok ? r.json() : []))
       .then((d) => setHistory(Array.isArray(d) ? d : []))
       .catch(() => {});
   };
@@ -226,9 +233,12 @@ export function ProductHome() {
     setLoading(true);
     const isQrLink = upiInput.trim().toLowerCase().startsWith("upi://pay");
     try {
+      const tok = localStorage.getItem("rekha_token");
+      const headers = { "Content-Type": "application/json" };
+      if (tok) headers.Authorization = `Bearer ${tok}`;
       const r = await fetch(`${API}/api/checks`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
           transaction_type: isQrLink ? "QR" : "PAY",
           payee_upi_id: isQrLink ? "" : upiInput.trim(),
@@ -291,23 +301,7 @@ export function ProductHome() {
   return (
     <SidebarLayout title={t.pageTitle} subtitle={t.pageSub} lang={lang}>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs">
-            <button
-              type="button"
-              onClick={async () => {
-                const ep = bankFeedLoaded ? "/api/bank-feed/clear" : "/api/bank-feed/load-coercion";
-                await fetch(`${API}${ep}`, { method: "POST" });
-                setBankFeedLoaded(!bankFeedLoaded);
-                setResult(null);
-              }}
-              className={`px-3 py-1.5 rounded-lg border font-medium cursor-pointer ${
-                bankFeedLoaded ? "bg-[#FEF3C7] text-[#92400E] border-[#92400E]/30" : "bg-white border-[#0F172A]/15"
-              }`}
-            >
-              {bankFeedLoaded ? "Simulated bank feed: 72h events loaded (Clear)" : "Simulated bank feed: Load 72h events"}
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <button
             onClick={() => setLang((l) => (l === "en" ? "hi" : "en"))}
             className="px-3 py-1.5 rounded-lg bg-white border border-[#151A2D]/15 text-xs font-semibold cursor-pointer hover:bg-[#F7F3E9]"
@@ -461,7 +455,11 @@ export function ProductHome() {
                 <Clock className="w-4 h-4 text-[#151A2D]/60" />
                 <h2 className="text-base font-semibold">{t.history}</h2>
               </div>
-              {history.length === 0 ? (
+              {!token ? (
+                <p className="text-sm text-[#475569]">
+                  {lang === "hi" ? "पिछली जांच देखने के लिए साइन इन करें।" : "Sign in to view recent checks."}
+                </p>
+              ) : history.length === 0 ? (
                 <p className="text-sm text-[#151A2D]/60">{t.emptyHistory}</p>
               ) : (
                 <div className="divide-y divide-[#151A2D]/10 text-sm">

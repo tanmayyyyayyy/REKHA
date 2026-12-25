@@ -85,7 +85,7 @@ rekha_rules: dict[str, Any] = {
 }
 user_assessments: dict[str, list[dict[str, Any]]] = {}
 user_settings: dict[str, dict[str, Any]] = {}
-simulated_bank_feed: list[dict[str, Any]] = []
+simulated_bank_feed: dict[str, list[dict[str, Any]]] = {}
 guardian_links: dict[str, dict[str, Any]] = {}  # payer_uid -> {guardian_uid, status}
 bank_holds: dict[str, dict[str, Any]] = {}
 partner_records: dict[str, list[dict[str, Any]]] = {}
@@ -781,32 +781,54 @@ def api_risk_evolution(payload: Layer2Payload) -> list[dict[str, Any]]:
 Base.metadata.create_all(bind=engine)
 
 
+@app.get("/api/bank-feed")
+def get_simulated_bank_feed(user: AuthUser = Depends(get_current_user)) -> dict[str, Any]:
+    if not DEMO_MODE:
+        raise HTTPException(status_code=404, detail="Bank feed demo disabled")
+    events = simulated_bank_feed.get(user.uid, [])
+    return {"loaded": len(events), "events": events}
+
+
 @app.post("/api/bank-feed/load-coercion")
-def load_simulated_bank_feed() -> dict[str, Any]:
-    """Load 4 simulated bank events (72h coercion prep) on the server."""
-    simulated_bank_feed.clear()
-    simulated_bank_feed.extend([
+def load_simulated_bank_feed(user: AuthUser = Depends(require_role("admin"))) -> dict[str, Any]:
+    """Load 4 simulated bank events (72h coercion prep) on the server for the current user."""
+    if not DEMO_MODE:
+        raise HTTPException(status_code=404, detail="Bank feed demo disabled")
+    events = [
         {"event_type": "FD_LIQUIDATION", "hours_ago": 36},
         {"event_type": "NEW_BENEFICIARY", "hours_ago": 24},
         {"event_type": "LIMIT_INCREASE", "hours_ago": 12},
         {"event_type": "SAFETY_RULE_DISABLED", "hours_ago": 2},
-    ])
-    return {"loaded": len(simulated_bank_feed), "events": simulated_bank_feed}
+    ]
+    simulated_bank_feed[user.uid] = events
+    return {"loaded": len(events), "events": events}
 
 
 @app.post("/api/bank-feed/clear")
-def clear_simulated_bank_feed() -> dict[str, Any]:
-    simulated_bank_feed.clear()
+def clear_simulated_bank_feed(user: AuthUser = Depends(require_role("admin"))) -> dict[str, Any]:
+    if not DEMO_MODE:
+        raise HTTPException(status_code=404, detail="Bank feed demo disabled")
+    simulated_bank_feed[user.uid] = []
     return {"loaded": 0, "events": []}
 
 
 @app.post("/api/checks")
-def create_payment_check(payload: Layer1Payload) -> dict[str, Any]:
+def create_payment_check(
+    payload: Layer1Payload,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
     """Run Layer 1 + server-side 72h bank-feed Layer 2 check before user pays."""
+    uid = "anon"
+    if authorization and authorization.lower().startswith("bearer "):
+        try:
+            uid = get_current_user(authorization).uid
+        except Exception:
+            uid = "anon"
     l1_data = payload.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events"})
     res = assess_layer1(Layer1Request(**l1_data))
     final_score, final_level = res.risk_score, res.risk_level
-    feed_events = [SequenceEvent(**e) for e in simulated_bank_feed] + [
+    user_feed = simulated_bank_feed.get(uid, [])
+    feed_events = [SequenceEvent(**e) for e in user_feed] + [
         SequenceEvent(**e.model_dump()) for e in payload.sequence_events
     ]
     l2_events: list[str] = []

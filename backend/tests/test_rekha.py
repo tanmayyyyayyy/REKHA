@@ -638,39 +638,69 @@ def test_p0_security_requires_auth_and_role():
 
 def test_payment_check_reads_server_bank_feed():
     from fastapi.testclient import TestClient
-    from main import app
+    import main
+    from rekha_engine.auth import create_sandbox_token
 
-    client = TestClient(app)
-    client.post("/api/bank-feed/load-coercion")
-    res = client.post(
-        "/api/checks",
-        json={
-            "transaction_type": "PAY",
-            "payee_upi_id": "friend@okicici",
-            "amount": 500,
-            "is_new_beneficiary": False,
-            "active_unknown_call": False,
-            "told_keep_secret": False,
-            "asked_screen_share": False,
-        },
-    ).json()
-    assert res["dont_pay_yet"] is True
-    assert "FD_LIQUIDATION" in res["reason_codes"]
+    client = TestClient(main.app)
+    assert client.post("/api/bank-feed/load-coercion").status_code == 401
 
-    client.post("/api/bank-feed/clear")
-    clean = client.post(
-        "/api/checks",
-        json={
-            "transaction_type": "PAY",
-            "payee_upi_id": "friend@okicici",
-            "amount": 500,
-            "is_new_beneficiary": False,
-            "active_unknown_call": False,
-            "told_keep_secret": False,
-            "asked_screen_share": False,
-        },
-    ).json()
-    assert clean["dont_pay_yet"] is False
+    prev_demo = main.DEMO_MODE
+    main.DEMO_MODE = True
+    try:
+        adm_tok = create_sandbox_token("admin_feed_test", "admin")
+        adm_hdr = {"Authorization": f"Bearer {adm_tok}"}
+        assert client.post("/api/bank-feed/load-coercion", headers=adm_hdr).status_code == 200
+        assert client.get("/api/bank-feed", headers=adm_hdr).json()["loaded"] == 4
+
+        res = client.post(
+            "/api/checks",
+            headers=adm_hdr,
+            json={
+                "transaction_type": "PAY",
+                "payee_upi_id": "friend@okicici",
+                "amount": 500,
+                "is_new_beneficiary": False,
+                "active_unknown_call": False,
+                "told_keep_secret": False,
+                "asked_screen_share": False,
+            },
+        ).json()
+        assert res["dont_pay_yet"] is True
+        assert "FD_LIQUIDATION" in res["reason_codes"]
+
+        other_tok = create_sandbox_token("other_payer", "payer")
+        other_res = client.post(
+            "/api/checks",
+            headers={"Authorization": f"Bearer {other_tok}"},
+            json={
+                "transaction_type": "PAY",
+                "payee_upi_id": "friend@okicici",
+                "amount": 500,
+                "is_new_beneficiary": False,
+                "active_unknown_call": False,
+                "told_keep_secret": False,
+                "asked_screen_share": False,
+            },
+        ).json()
+        assert other_res["dont_pay_yet"] is False
+
+        client.post("/api/bank-feed/clear", headers=adm_hdr)
+        clean = client.post(
+            "/api/checks",
+            headers=adm_hdr,
+            json={
+                "transaction_type": "PAY",
+                "payee_upi_id": "friend@okicici",
+                "amount": 500,
+                "is_new_beneficiary": False,
+                "active_unknown_call": False,
+                "told_keep_secret": False,
+                "asked_screen_share": False,
+            },
+        ).json()
+        assert clean["dont_pay_yet"] is False
+    finally:
+        main.DEMO_MODE = prev_demo
 
     # Coached 24h+ advance declaration with 4 coercion events (including tamper floor)
     coached_decl = client.post(
