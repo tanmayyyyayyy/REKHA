@@ -635,6 +635,43 @@ def test_p0_security_requires_auth_and_role():
     assert client.get("/api/cases", headers={"Authorization": f"Bearer {payer_tok}"}).status_code == 403
     assert client.get("/api/ledger", headers={"Authorization": f"Bearer {payer_tok}"}).status_code == 403
 
+
+def test_payment_check_reads_server_bank_feed():
+    from fastapi.testclient import TestClient
+    from main import app
+
+    client = TestClient(app)
+    client.post("/api/bank-feed/load-coercion")
+    res = client.post(
+        "/api/checks",
+        json={
+            "transaction_type": "PAY",
+            "payee_upi_id": "friend@okicici",
+            "amount": 500,
+            "is_new_beneficiary": False,
+            "active_unknown_call": False,
+            "told_keep_secret": False,
+            "asked_screen_share": False,
+        },
+    ).json()
+    assert res["dont_pay_yet"] is True
+    assert "FD_LIQUIDATION" in res["reason_codes"]
+
+    client.post("/api/bank-feed/clear")
+    clean = client.post(
+        "/api/checks",
+        json={
+            "transaction_type": "PAY",
+            "payee_upi_id": "friend@okicici",
+            "amount": 500,
+            "is_new_beneficiary": False,
+            "active_unknown_call": False,
+            "told_keep_secret": False,
+            "asked_screen_share": False,
+        },
+    ).json()
+    assert clean["dont_pay_yet"] is False
+
     # Coached 24h+ advance declaration with 4 coercion events (including tamper floor)
     coached_decl = client.post(
         "/api/assess/fused",

@@ -85,6 +85,7 @@ rekha_rules: dict[str, Any] = {
 }
 user_assessments: dict[str, list[dict[str, Any]]] = {}
 user_settings: dict[str, dict[str, Any]] = {}
+simulated_bank_feed: list[dict[str, Any]] = []
 guardian_links: dict[str, dict[str, Any]] = {}  # payer_uid -> {guardian_uid, status}
 bank_holds: dict[str, dict[str, Any]] = {}
 partner_records: dict[str, list[dict[str, Any]]] = {}
@@ -780,15 +781,39 @@ def api_risk_evolution(payload: Layer2Payload) -> list[dict[str, Any]]:
 Base.metadata.create_all(bind=engine)
 
 
+@app.post("/api/bank-feed/load-coercion")
+def load_simulated_bank_feed() -> dict[str, Any]:
+    """Load 4 simulated bank events (72h coercion prep) on the server."""
+    simulated_bank_feed.clear()
+    simulated_bank_feed.extend([
+        {"event_type": "FD_LIQUIDATION", "hours_ago": 36},
+        {"event_type": "NEW_BENEFICIARY", "hours_ago": 24},
+        {"event_type": "LIMIT_INCREASE", "hours_ago": 12},
+        {"event_type": "SAFETY_RULE_DISABLED", "hours_ago": 2},
+    ])
+    return {"loaded": len(simulated_bank_feed), "events": simulated_bank_feed}
+
+
+@app.post("/api/bank-feed/clear")
+def clear_simulated_bank_feed() -> dict[str, Any]:
+    simulated_bank_feed.clear()
+    return {"loaded": 0, "events": []}
+
+
 @app.post("/api/checks")
 def create_payment_check(payload: Layer1Payload) -> dict[str, Any]:
-    """Run Layer 1 + optional 72h Layer 2 check before user pays in their UPI app and store in DB."""
+    """Run Layer 1 + server-side 72h bank-feed Layer 2 check before user pays."""
     l1_data = payload.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events"})
     res = assess_layer1(Layer1Request(**l1_data))
     final_score, final_level = res.risk_score, res.risk_level
-    if payload.sequence_events:
-        l2 = assess_layer2(Layer2Request(events=[SequenceEvent(**e.model_dump()) for e in payload.sequence_events]))
+    feed_events = [SequenceEvent(**e) for e in simulated_bank_feed] + [
+        SequenceEvent(**e.model_dump()) for e in payload.sequence_events
+    ]
+    l2_events: list[str] = []
+    if feed_events:
+        l2 = assess_layer2(Layer2Request(events=feed_events))
         final_score, final_level, _ = fuse_layers(res.risk_score, l2.risk_score)
+        l2_events = l2.triggered_events
     self_reported_yes = any(
         [payload.active_unknown_call, payload.told_keep_secret, payload.asked_screen_share]
     )
@@ -829,6 +854,9 @@ def create_payment_check(payload: Layer1Payload) -> dict[str, Any]:
         for prefix, code in code_map.items()
         if any(c.startswith(prefix) for c in res.triggered_conditions)
     ]
+    for ev in l2_events:
+        if ev not in reason_codes:
+            reason_codes.append(ev)
 
     return {
         "check_id": check_id,

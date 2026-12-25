@@ -82,6 +82,10 @@ const REASON_COPY = {
     RISKY_QR: "This QR destination is flagged as risky.",
     HIGH_AMOUNT: "This amount is much higher than you usually pay.",
     HIGH_FREQUENCY: "Multiple payments to new payees in the last hour.",
+    FD_LIQUIDATION: "A fixed deposit was broken recently.",
+    NEW_BENEFICIARY: "A new payee was added recently.",
+    LIMIT_INCREASE: "Your payment limit was increased recently.",
+    SAFETY_RULE_DISABLED: "A safety setting was turned off recently.",
   },
   hi: {
     SUSPICIOUS_COLLECT: "यह पैसे भेजने का अनुरोध है, पैसे मिलने का नहीं।",
@@ -90,6 +94,10 @@ const REASON_COPY = {
     RISKY_QR: "यह QR गंतव्य जोखिम भरा है।",
     HIGH_AMOUNT: "यह रकम आपके आम भुगतान से बहुत ज़्यादा है।",
     HIGH_FREQUENCY: "पिछले एक घंटे में नए प्राप्तकर्ताओं को कई भुगतान किए गए हैं।",
+    FD_LIQUIDATION: "हाल ही में एक फिक्स्ड डिपॉजिट तोड़ा गया है।",
+    NEW_BENEFICIARY: "हाल ही में एक नया प्राप्तकर्ता जोड़ा गया है।",
+    LIMIT_INCREASE: "हाल ही में आपकी भुगतान सीमा बढ़ाई गई है।",
+    SAFETY_RULE_DISABLED: "हाल ही में एक सुरक्षा नियम बंद किया गया है।",
   },
 };
 
@@ -161,6 +169,7 @@ export function ProductHome() {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(false);
   const [reminder, setReminder] = useState("");
+  const [bankFeedLoaded, setBankFeedLoaded] = useState(false);
   const qrRef = useRef(null);
   const t = COPY[lang];
 
@@ -282,7 +291,23 @@ export function ProductHome() {
   return (
     <SidebarLayout title={t.pageTitle} subtitle={t.pageSub} lang={lang}>
       <div className="space-y-6">
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={async () => {
+                const ep = bankFeedLoaded ? "/api/bank-feed/clear" : "/api/bank-feed/load-coercion";
+                await fetch(`${API}${ep}`, { method: "POST" });
+                setBankFeedLoaded(!bankFeedLoaded);
+                setResult(null);
+              }}
+              className={`px-3 py-1.5 rounded-lg border font-medium cursor-pointer ${
+                bankFeedLoaded ? "bg-[#FEF3C7] text-[#92400E] border-[#92400E]/30" : "bg-white border-[#0F172A]/15"
+              }`}
+            >
+              {bankFeedLoaded ? "Simulated bank feed: 72h events loaded (Clear)" : "Simulated bank feed: Load 72h events"}
+            </button>
+          </div>
           <button
             onClick={() => setLang((l) => (l === "en" ? "hi" : "en"))}
             className="px-3 py-1.5 rounded-lg bg-white border border-[#151A2D]/15 text-xs font-semibold cursor-pointer hover:bg-[#F7F3E9]"
