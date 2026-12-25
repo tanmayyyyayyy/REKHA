@@ -575,7 +575,7 @@ export function ProductHome() {
               onClick={async () => {
                 setMsgLoading(true);
                 try {
-                  const r = await fetch(`${API}/api/messages/check`, {
+                  const r = await fetch(`${API}/api/message-check`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ text: msgText }),
