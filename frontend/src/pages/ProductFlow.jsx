@@ -170,6 +170,7 @@ export function ProductHome() {
   const [loading, setLoading] = useState(false);
   const [reminder, setReminder] = useState("");
   const [qrError, setQrError] = useState("");
+  const [txType, setTxType] = useState("PAY");
   const qrRef = useRef(null);
   const t = COPY[lang];
   const token = typeof window !== "undefined" ? localStorage.getItem("rekha_token") : null;
@@ -260,7 +261,7 @@ export function ProductHome() {
         method: "POST",
         headers,
         body: JSON.stringify({
-          transaction_type: isQrLink ? "QR" : "PAY",
+          transaction_type: isQrLink ? "QR" : txType,
           payee_upi_id: isQrLink ? "" : upiInput.trim(),
           qr_link: isQrLink ? upiInput.trim() : null,
           amount: Number(amount.replace(/[^0-9]/g, "")) || 0,
@@ -351,6 +352,36 @@ export function ProductHome() {
             {qrError && <p className="text-xs text-[#B91C1C] mt-1">{qrError}</p>}
 
             <form onSubmit={handleCheck} className="space-y-4">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTxType("PAY");
+                    setResult(null);
+                  }}
+                  className={`flex-1 py-2 rounded-lg text-xs font-semibold border cursor-pointer ${
+                    txType === "PAY"
+                      ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
+                      : "bg-[#F8FAFC] text-[#0F172A] border-[#0F172A]/15"
+                  }`}
+                >
+                  {lang === "hi" ? "भुगतान / QR" : "Pay / QR"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTxType("COLLECT_REQUEST");
+                    setResult(null);
+                  }}
+                  className={`flex-1 py-2 rounded-lg text-xs font-semibold border cursor-pointer ${
+                    txType === "COLLECT_REQUEST"
+                      ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
+                      : "bg-[#F8FAFC] text-[#0F172A] border-[#0F172A]/15"
+                  }`}
+                >
+                  {lang === "hi" ? "कलेक्ट रिक्वेस्ट" : "Collect Request"}
+                </button>
+              </div>
               <label className="block text-sm">
                 <span className="font-medium text-[#151A2D]/85">{t.upiLabel}</span>
                 <input
@@ -431,6 +462,14 @@ export function ProductHome() {
                       </span>
                     </div>
                   </div>
+                  {(result.transaction_type === "COLLECT_REQUEST" ||
+                    (result.reason_codes || []).includes("SUSPICIOUS_COLLECT")) && (
+                    <div className="p-3.5 rounded-lg bg-[#B91C1C] text-white text-sm font-bold">
+                      {lang === "hi"
+                        ? `मंज़ूरी देने पर ₹${Number(result.amount).toLocaleString("en-IN")} आपके खाते से जाएंगे। आपको पैसे नहीं मिलेंगे।`
+                        : `Approving will SEND ₹${Number(result.amount).toLocaleString("en-IN")}. You will not receive money.`}
+                    </div>
+                  )}
                   <ul className="space-y-1 text-sm text-[#151A2D]/85 list-disc pl-4">
                     {reasonsList.map((line, i) => (
                       <li key={i}>{line}</li>

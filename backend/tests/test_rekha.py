@@ -702,6 +702,30 @@ def test_payment_check_reads_server_bank_feed():
     finally:
         main.DEMO_MODE = prev_demo
 
+
+def test_payment_check_collect_request_warns_money_leaves():
+    from fastapi.testclient import TestClient
+    from main import app
+
+    client = TestClient(app)
+    res = client.post(
+        "/api/checks",
+        json={
+            "transaction_type": "COLLECT_REQUEST",
+            "payee_upi_id": "refund.help@ybl",
+            "amount": 5000,
+            "is_new_beneficiary": True,
+            "active_unknown_call": False,
+            "told_keep_secret": False,
+            "asked_screen_share": False,
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["transaction_type"] == "COLLECT_REQUEST"
+    assert data["dont_pay_yet"] is True
+    assert "SUSPICIOUS_COLLECT" in data["reason_codes"]
+
     # Coached 24h+ advance declaration with 4 coercion events (including tamper floor)
     coached_decl = client.post(
         "/api/assess/fused",
