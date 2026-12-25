@@ -1,0 +1,10 @@
+{
+  "name": "REKHA — Check before you pay",
+  "short_name": "REKHA",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#151A2D",
+  "icons": []
+}
+

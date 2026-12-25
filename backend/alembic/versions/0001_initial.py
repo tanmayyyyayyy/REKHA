@@ -32,3 +32,4 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_table("rekha_rules")
     op.drop_table("ledger_entries")
+

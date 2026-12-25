@@ -1,0 +1,466 @@
+import { useEffect, useRef, useState } from "react";
+import { Html5Qrcode } from "html5-qrcode";
+import { QrCode, ShieldAlert, CheckCircle2, Share2, Clock, Volume2 } from "lucide-react";
+import SidebarLayout from "../components/SidebarLayout";
+
+const API = "http://localhost:8000";
+
+const COPY = {
+  en: {
+    pageTitle: "Check before you pay",
+    pageSub: "Understand financial risk before making a payment.",
+    preCheck: "Pre-Payment Check",
+    riskResult: "Risk Result",
+    callReason: "Someone on a call is telling you to pay.",
+    secretReason: "You were asked to keep this payment secret.",
+    screenReason: "You were asked to share your screen.",
+    scanQr: "Scan QR",
+    stopScan: "Close camera",
+    upiLabel: "Recipient UPI ID or upi://pay link",
+    upiPlaceholder: "name@bank or upi://pay?...",
+    amountLabel: "Amount",
+    noteLabel: "Note (optional)",
+    q1: "Are you on a call being told to pay?",
+    q2: "Were you asked to keep it secret?",
+    q3: "Were you asked to share your screen?",
+    yes: "Yes",
+    no: "No",
+    pleaseAnswer: "Please answer",
+    checkBtn: "Check payment",
+    dontPay: "Don't pay yet",
+    lowRisk: "No warning signs found. Still confirm who you are paying.",
+    policeBankTip: "If they claim to be police or a bank: hang up, call 1930.",
+    sendWhatsapp: "Send to family on WhatsApp",
+    listen: "Listen",
+    dontPayGoBack: "Don't pay, go back",
+    goBackReminder: "Good choice. Do not complete this payment in your UPI app.",
+    history: "Recent Checks",
+    emptyHistory: "No checks recorded yet.",
+  },
+  hi: {
+    pageTitle: "भुगतान से पहले जांचें",
+    pageSub: "अपने UPI ऐप में भुगतान करने से पहले जोखिम समझें।",
+    preCheck: "भुगतान-पूर्व जांच",
+    riskResult: "जोखिम परिणाम",
+    emptyResult: "UPI ID और राशि डालें, फिर भुगतान से पहले जांचें।",
+    dontPayShort: "भुगतान न करें",
+    noWarnShort: "कोई चेतावनी नहीं",
+    today: "आज",
+    callReason: "कॉल पर कोई आपको पैसे भेजने के लिए कह रहा है।",
+    secretReason: "आपको इस भुगतान को गुप्त रखने के लिए कहा गया है।",
+    screenReason: "आपको अपनी स्क्रीन शेयर करने के लिए कहा गया है।",
+    scanQr: "QR स्कैन करें",
+    stopScan: "कैमरा बंद करें",
+    upiLabel: "UPI ID या upi://pay लिंक",
+    upiPlaceholder: "name@bank या upi://pay?...",
+    amountLabel: "राशि",
+    noteLabel: "नोट (वैकल्पिक)",
+    q1: "क्या आप कॉल पर हैं और आपको पैसे भेजने को कहा जा रहा है?",
+    q2: "क्या आपको इसे गुप्त रखने को कहा गया है?",
+    q3: "क्या आपको अपनी स्क्रीन शेयर करने को कहा गया है?",
+    yes: "हाँ",
+    no: "नहीं",
+    pleaseAnswer: "कृपया जवाब दें",
+    checkBtn: "पेमेंट जांचें",
+    dontPay: "अभी भुगतान न करें",
+    lowRisk: "कोई चेतावनी संकेत नहीं मिला। फिर भी पुष्टि करें कि आप किसे भुगतान कर रहे हैं।",
+    policeBankTip: "अगर वे पुलिस या बैंक होने का दावा करते हैं: फोन काटें, 1930 पर कॉल करें।",
+    sendWhatsapp: "परिवार को WhatsApp पर भेजें",
+    listen: "सुनें",
+    dontPayGoBack: "भुगतान न करें, वापस जाएं",
+    goBackReminder: "अच्छा निर्णय। अपने UPI ऐप में यह भुगतान पूरा न करें।",
+    history: "हाल की जांच",
+    emptyHistory: "अभी कोई जांच नहीं है।",
+  },
+};
+
+const REASON_COPY = {
+  en: {
+    SUSPICIOUS_COLLECT: "This is a payment request that debits your account, not a money-receiving request.",
+    WATCHLIST_PAYEE: "This UPI ID is on the high-risk watchlist.",
+    NEW_PAYEE: "You have not paid this recipient before.",
+    RISKY_QR: "This QR destination is flagged as risky.",
+    HIGH_AMOUNT: "This amount is much higher than you usually pay.",
+    HIGH_FREQUENCY: "Multiple payments to new payees in the last hour.",
+  },
+  hi: {
+    SUSPICIOUS_COLLECT: "यह पैसे भेजने का अनुरोध है, पैसे मिलने का नहीं।",
+    WATCHLIST_PAYEE: "यह UPI ID ज़्यादा जोखिम वाली निगरानी सूची में है।",
+    NEW_PAYEE: "आपने इस प्राप्तकर्ता को पहले भुगतान नहीं किया है।",
+    RISKY_QR: "यह QR गंतव्य जोखिम भरा है।",
+    HIGH_AMOUNT: "यह रकम आपके आम भुगतान से बहुत ज़्यादा है।",
+    HIGH_FREQUENCY: "पिछले एक घंटे में नए प्राप्तकर्ताओं को कई भुगतान किए गए हैं।",
+  },
+};
+
+function formatCheckTime(iso, lang) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const target = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const diffDays = Math.round((today - target) / 86400000);
+  const dayLabel =
+    diffDays === 0
+      ? lang === "hi" ? "आज" : "Today"
+      : diffDays === 1
+      ? lang === "hi" ? "कल" : "Yesterday"
+      : d.toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short" });
+  const timeStr = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return `${dayLabel}, ${timeStr}`;
+}
+
+function YesNoRow({ label, value, onChange, yesLabel, noLabel, showError, errorText }) {
+  return (
+    <div className="py-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm text-[#151A2D]">{label}</span>
+        <div className="flex gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => onChange(true)}
+            className={`px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
+              value === true
+                ? "bg-[#CF3A36] text-white border-[#CF3A36]"
+                : "bg-white text-[#151A2D] border-[#151A2D]/20 hover:bg-[#F7F3E9]"
+            }`}
+          >
+            {yesLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => onChange(false)}
+            className={`px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
+              value === false
+                ? "bg-[#151A2D] text-white border-[#151A2D]"
+                : "bg-white text-[#151A2D] border-[#151A2D]/20 hover:bg-[#F7F3E9]"
+            }`}
+          >
+            {noLabel}
+          </button>
+        </div>
+      </div>
+      {showError && value === null && (
+        <div className="text-xs text-[#CF3A36] mt-1">{errorText}</div>
+      )}
+    </div>
+  );
+}
+
+export function ProductHome() {
+  const [lang, setLang] = useState("en");
+  const [upiInput, setUpiInput] = useState("");
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [onCall, setOnCall] = useState(null);
+  const [keepSecret, setKeepSecret] = useState(null);
+  const [screenShare, setScreenShare] = useState(null);
+  const [submittedEmpty, setSubmittedEmpty] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [result, setResult] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [reminder, setReminder] = useState("");
+  const qrRef = useRef(null);
+  const t = COPY[lang];
+
+  const loadHistory = () => {
+    fetch(`${API}/api/checks`)
+      .then((r) => r.json())
+      .then((d) => setHistory(Array.isArray(d) ? d : []))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadHistory();
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+    return () => {
+      if (qrRef.current) qrRef.current.stop().catch(() => {});
+    };
+  }, []);
+
+  const toggleScanner = async () => {
+    if (scanning && qrRef.current) {
+      await qrRef.current.stop().catch(() => {});
+      setScanning(false);
+      return;
+    }
+    setScanning(true);
+    setTimeout(async () => {
+      try {
+        const scanner = new Html5Qrcode("qr-reader");
+        qrRef.current = scanner;
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: 220 },
+          async (decodedText) => {
+            setUpiInput(decodedText);
+            await scanner.stop().catch(() => {});
+            setScanning(false);
+          }
+        );
+      } catch {
+        setScanning(false);
+      }
+    }, 100);
+  };
+
+  const handleCheck = async (e) => {
+    e.preventDefault();
+    if (onCall === null || keepSecret === null || screenShare === null) {
+      setSubmittedEmpty(true);
+      return;
+    }
+    setSubmittedEmpty(false);
+    setLoading(true);
+    const isQrLink = upiInput.trim().toLowerCase().startsWith("upi://pay");
+    try {
+      const r = await fetch(`${API}/api/checks`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          transaction_type: isQrLink ? "QR" : "PAY",
+          payee_upi_id: isQrLink ? "" : upiInput.trim(),
+          qr_link: isQrLink ? upiInput.trim() : null,
+          amount: Number(amount.replace(/[^0-9]/g, "")) || 0,
+          note,
+          active_unknown_call: onCall,
+          told_keep_secret: keepSecret,
+          asked_screen_share: screenShare,
+        }),
+      });
+      setResult(await r.json());
+      loadHistory();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const reasonsList = [];
+  if (onCall) reasonsList.push(t.callReason);
+  if (keepSecret) reasonsList.push(t.secretReason);
+  if (screenShare) reasonsList.push(t.screenReason);
+  if (Array.isArray(result?.reason_codes) && result.reason_codes.length > 0) {
+    result.reason_codes.forEach((code) => {
+      if (REASON_COPY[lang]?.[code]) reasonsList.push(REASON_COPY[lang][code]);
+    });
+  } else if (result?.explanation) {
+    reasonsList.push(result.explanation);
+  }
+
+  const handleGoBack = () => {
+    setUpiInput("");
+    setAmount("");
+    setNote("");
+    setOnCall(null);
+    setKeepSecret(null);
+    setScreenShare(null);
+    setResult(null);
+    setReminder(t.goBackReminder);
+  };
+
+  const speakResult = () => {
+    if (!result || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const verdict = result.dont_pay_yet ? t.dontPay : t.lowRisk;
+    const nextStep = result.dont_pay_yet ? t.policeBankTip : "";
+    const utter = new SpeechSynthesisUtterance(`${verdict}. ${reasonsList.join(" ")} ${nextStep}`);
+    utter.lang = lang === "hi" ? "hi-IN" : "en-IN";
+    window.speechSynthesis.speak(utter);
+  };
+
+  const waHref = result
+    ? `https://wa.me/?text=${encodeURIComponent(
+        `REKHA check: ${result.payee_upi_id || "QR"}, ₹${Number(result.amount).toLocaleString("en-IN")}. ${
+          result.dont_pay_yet ? "Don't pay yet." : "No warning signs found."
+        } ${result.explanation}`
+      )}`
+    : "#";
+
+  return (
+    <SidebarLayout title={t.pageTitle} subtitle={t.pageSub} lang={lang}>
+      <div className="space-y-6">
+        <div className="flex justify-end">
+          <button
+            onClick={() => setLang((l) => (l === "en" ? "hi" : "en"))}
+            className="px-3 py-1.5 rounded-lg bg-white border border-[#151A2D]/15 text-xs font-semibold cursor-pointer hover:bg-[#F7F3E9]"
+          >
+            {lang === "en" ? "Switch to हिन्दी" : "Switch to English"}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Left: Payment Assessment Form */}
+          <section className="lg:col-span-6 bg-white rounded-xl border border-[#151A2D]/10 p-6 shadow-xs space-y-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold">{t.preCheck}</h2>
+              <button
+                type="button"
+                onClick={toggleScanner}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#151A2D]/20 text-xs font-semibold hover:bg-[#F7F3E9] cursor-pointer"
+              >
+                <QrCode className="w-3.5 h-3.5" />
+                {scanning ? t.stopScan : t.scanQr}
+              </button>
+            </div>
+
+            {scanning && (
+              <div id="qr-reader" className="w-full rounded-lg overflow-hidden border border-[#151A2D]/20" />
+            )}
+
+            <form onSubmit={handleCheck} className="space-y-4">
+              <label className="block text-sm">
+                <span className="font-medium text-[#151A2D]/85">{t.upiLabel}</span>
+                <input
+                  required
+                  value={upiInput}
+                  onChange={(e) => setUpiInput(e.target.value)}
+                  placeholder={t.upiPlaceholder}
+                  className="mt-1 w-full px-3.5 py-2.5 rounded-lg border border-[#151A2D]/20 focus:outline-none focus:border-[#151A2D]"
+                />
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label className="block text-sm">
+                  <span className="font-medium text-[#151A2D]/85">{t.amountLabel}</span>
+                  <div className="mt-1 relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 font-semibold text-[#151A2D]/70">₹</span>
+                    <input
+                      required
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ""))}
+                      className="w-full pl-7 pr-3 py-2.5 rounded-lg border border-[#151A2D]/20 tabular-nums focus:outline-none focus:border-[#151A2D]"
+                    />
+                  </div>
+                </label>
+
+                <label className="block text-sm">
+                  <span className="font-medium text-[#151A2D]/85">{t.noteLabel}</span>
+                  <input
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    className="mt-1 w-full px-3.5 py-2.5 rounded-lg border border-[#151A2D]/20 focus:outline-none focus:border-[#151A2D]"
+                  />
+                </label>
+              </div>
+
+              <div className="divide-y divide-[#151A2D]/10 border-y border-[#151A2D]/10 py-1">
+                <YesNoRow label={t.q1} value={onCall} onChange={setOnCall} yesLabel={t.yes} noLabel={t.no} showError={submittedEmpty} errorText={t.pleaseAnswer} />
+                <YesNoRow label={t.q2} value={keepSecret} onChange={setKeepSecret} yesLabel={t.yes} noLabel={t.no} showError={submittedEmpty} errorText={t.pleaseAnswer} />
+                <YesNoRow label={t.q3} value={screenShare} onChange={setScreenShare} yesLabel={t.yes} noLabel={t.no} showError={submittedEmpty} errorText={t.pleaseAnswer} />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-3 rounded-xl bg-[#1D4ED8] hover:bg-[#1e40af] text-white font-semibold cursor-pointer transition-colors"
+              >
+                {loading ? "Checking..." : t.checkBtn}
+              </button>
+            </form>
+          </section>
+
+          {/* Right: Live Risk Result + Recent Checks */}
+          <div className="lg:col-span-6 space-y-6">
+            <section className="bg-white rounded-xl border border-[#151A2D]/10 p-6 shadow-xs">
+              <h2 className="text-base font-semibold mb-4">{t.riskResult}</h2>
+              {!result ? (
+                <div className="py-8 text-center text-sm text-[#475569]">
+                  {reminder ? (
+                    <span className="font-semibold text-[#15803D]">{reminder}</span>
+                  ) : (
+                    t.emptyResult || "Enter a UPI ID and amount, then check before you pay."
+                  )}
+                </div>
+              ) : (
+                <div className={`p-5 rounded-xl border-2 space-y-4 ${result.dont_pay_yet ? "border-[#CF3A36] bg-[#CF3A36]/5" : "border-[#1B7A4E]/40 bg-[#1B7A4E]/5"}`}>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      {result.dont_pay_yet ? (
+                        <ShieldAlert className="w-5 h-5 text-[#CF3A36]" />
+                      ) : (
+                        <CheckCircle2 className="w-5 h-5 text-[#1B7A4E]" />
+                      )}
+                      <span className={`text-lg font-bold ${result.dont_pay_yet ? "text-[#CF3A36]" : "text-[#1B7A4E]"}`}>
+                        {result.dont_pay_yet ? t.dontPay : t.lowRisk}
+                      </span>
+                    </div>
+                  </div>
+                  <ul className="space-y-1 text-sm text-[#151A2D]/85 list-disc pl-4">
+                    {reasonsList.map((line, i) => (
+                      <li key={i}>{line}</li>
+                    ))}
+                  </ul>
+                  {result.dont_pay_yet && (
+                    <div className="p-3 rounded-lg bg-[#CF3A36]/10 text-sm font-bold text-[#CF3A36]">
+                      {t.policeBankTip}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleGoBack}
+                    className="w-full py-3 rounded-xl bg-[#1D4ED8] hover:bg-[#1e40af] text-white text-sm font-semibold cursor-pointer"
+                  >
+                    {t.dontPayGoBack}
+                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={speakResult}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-white border border-[#151A2D]/20 text-sm font-medium hover:bg-[#F7F3E9] cursor-pointer"
+                    >
+                      <Volume2 className="w-4 h-4" />
+                      {t.listen}
+                    </button>
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center justify-center gap-2 flex-1 py-2.5 rounded-lg bg-white border border-[#151A2D]/20 text-sm font-medium hover:bg-[#F7F3E9]"
+                    >
+                      <Share2 className="w-4 h-4" />
+                      {t.sendWhatsapp}
+                    </a>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <section className="bg-white rounded-xl border border-[#151A2D]/10 p-6 shadow-xs">
+              <div className="flex items-center gap-2 mb-3">
+                <Clock className="w-4 h-4 text-[#151A2D]/60" />
+                <h2 className="text-base font-semibold">{t.history}</h2>
+              </div>
+              {history.length === 0 ? (
+                <p className="text-sm text-[#151A2D]/60">{t.emptyHistory}</p>
+              ) : (
+                <div className="divide-y divide-[#151A2D]/10 text-sm">
+                  {history.slice(0, 5).map((h) => (
+                    <div key={h.check_id} className="py-2.5 flex justify-between items-center tabular-nums">
+                      <div>
+                        <div className="font-medium">{h.payee_upi_id || "QR"} · ₹{Number(h.amount).toLocaleString("en-IN")}</div>
+                        {h.created_at && (
+                          <div className="text-xs text-[#475569]">
+                            {formatCheckTime(h.created_at, lang)}
+                          </div>
+                        )}
+                      </div>
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded ${h.dont_pay_yet ? "bg-[#CF3A36]/10 text-[#CF3A36]" : "bg-[#1B7A4E]/10 text-[#1B7A4E]"}`}>
+                        {h.dont_pay_yet ? (t.dontPayShort || "Don't pay") : (t.noWarnShort || "No warning signs")}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
+      </div>
+    </SidebarLayout>
+  );
+}

@@ -1,0 +1,9 @@
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/dist
+.git
+*.db
+.env
+REKHA_submission.zip
+

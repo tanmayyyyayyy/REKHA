@@ -98,6 +98,19 @@ def assess_layer2(req: Layer2Request) -> Layer2Result:
     band = score_to_band(score)
     action = recommended_action_for_band(band)
 
+    # Contextual Sequence Rule (REKHA 2.2): FD_LIQUIDATION + NEW_BENEFICIARY + LIMIT_INCREASE in <72h
+    contextual_slow_prep = (
+        "FD_LIQUIDATION" in unique_types
+        and "NEW_BENEFICIARY" in unique_types
+        and "LIMIT_INCREASE" in unique_types
+        and not req.is_declared_planned
+    )
+    if contextual_slow_prep and score < 60:
+        action = "INDEPENDENT_VERIFICATION"
+        conditions.append(
+            "CONTEXTUAL_SEQUENCE: FD_LIQUIDATION + NEW_BENEFICIARY + LIMIT_INCREASE (independent verification)"
+        )
+
     if band in ("HIGH", "CRITICAL"):
         explanation = (
             f"Potential coercion sequence detected across {len(unique_types)} event types "

@@ -193,6 +193,7 @@ def test_phase0_edited_ledger_row_fails_verification():
     ok, msg = led.verify_chain()
     assert ok is False
     assert "tampering detected" in msg.lower()
+    led.reset()
 
 
 def test_phase0_event_exactly_72h_old_is_ignored():
@@ -201,3 +202,423 @@ def test_phase0_event_exactly_72h_old_is_ignored():
     )
     assert res.risk_score == 0
     assert res.triggered_events == []
+
+
+def test_self_reported_questions_trigger_dont_pay_without_adding_points():
+    from fastapi.testclient import TestClient
+    from main import app
+
+    client = TestClient(app)
+    for field in ("active_unknown_call", "told_keep_secret", "asked_screen_share"):
+        r = client.post(
+            "/api/checks",
+            json={
+                "transaction_type": "PAY",
+                "payee_upi_id": "friend@okicici",
+                "amount": 500,
+                "is_new_beneficiary": False,
+                field: True,
+            },
+        )
+        assert r.status_code == 200
+        data = r.json()
+        assert data["risk_score"] == 0
+        assert data["dont_pay_yet"] is True
+
+
+def test_counterfactual_explanations_and_benchmark():
+    from rekha_engine.coercion_dna import counterfactual_explanations
+    from rekha_engine.benchmark import run_benchmark
+
+    cf = counterfactual_explanations(
+        Layer2Request(
+            events=[
+                SequenceEvent("FD_LIQUIDATION", 36),
+                SequenceEvent("NEW_BENEFICIARY", 24),
+                SequenceEvent("LIMIT_INCREASE", 12),
+                SequenceEvent("SAFETY_RULE_DISABLED", 2),
+            ]
+        )
+    )
+    assert len(cf) == 4
+    assert any("instead of 85" in line for line in cf)
+
+    bench = run_benchmark(300)
+    assert len(bench["models"]) == 3
+    model_c = bench["models"][2]
+    assert model_c["fpr"] < bench["models"][0]["fpr"]
+    assert model_c["avg_lead_time_h"] > bench["models"][0]["avg_lead_time_h"]
+
+
+def test_rekha_2_2_contextual_slow_prep_and_risk_evolution():
+    from fastapi.testclient import TestClient
+    from main import app
+
+    res = assess_layer2(
+        Layer2Request(
+            events=[
+                SequenceEvent("FD_LIQUIDATION", 60),
+                SequenceEvent("NEW_BENEFICIARY", 40),
+                SequenceEvent("LIMIT_INCREASE", 15),
+            ],
+            is_declared_planned=False,
+        )
+    )
+    assert res.risk_score == 55
+    assert res.recommended_action == "INDEPENDENT_VERIFICATION"
+
+    client = TestClient(app)
+    evo = client.post(
+        "/api/risk-evolution",
+        json={
+            "events": [
+                {"event_type": "FD_LIQUIDATION", "hours_ago": 60},
+                {"event_type": "NEW_BENEFICIARY", "hours_ago": 40},
+                {"event_type": "LIMIT_INCREASE", "hours_ago": 15},
+            ],
+            "is_declared_planned": False,
+        },
+    )
+    assert evo.status_code == 200
+    assert [s["updated_score"] for s in evo.json()] == [10, 25, 55]
+
+
+def test_scam_intelligence_graph():
+    from rekha_engine.scam_graph import build_scam_graph
+
+    res = build_scam_graph()
+    assert res["nodes"] >= 7
+    assert res["suspicious_hubs"][0]["entity"] == "refund.support@okaxis"
+    assert res["suspicious_hubs"][0]["connections"] == 3
+
+
+def test_complete_investigation_flow():
+    from fastapi.testclient import TestClient
+    from main import app
+
+    client = TestClient(app)
+    c = client.post("/api/cases", json={"amount": 25000, "payee_upi_id": "refund.support@okaxis"}).json()
+    cid = c["case_id"]
+    assert c["status"] == "PENDING"
+
+    # Reject without reason -> 400
+    bad = client.post(f"/api/cases/{cid}/action", json={"action": "REJECT", "reason": ""})
+    assert bad.status_code == 400
+
+    # Escalate then Reject with reason
+    esc = client.post(f"/api/cases/{cid}/action", json={"action": "ESCALATE", "reason": "Coercion suspected"}).json()
+    assert esc["status"] == "ESCALATED"
+    rej = client.post(f"/api/cases/{cid}/action", json={"action": "REJECT", "reason": "Confirmed mule", "actor": "GUARDIAN"}).json()
+    assert rej["status"] == "RESOLVED"
+    assert client.get("/api/ledger/verify").json()["verified"] is True
+
+
+def test_phase5_auth_rbac_and_expired_token():
+    from fastapi.testclient import TestClient
+    from main import app
+    from rekha_engine.auth import create_sandbox_token
+
+    client = TestClient(app)
+    assert client.post("/api/auth/login", json={"username": "admin", "password": "wrong"}).status_code == 401
+
+    adm = client.post("/api/auth/login", json={"username": "admin", "password": "admin123"}).json()["access_token"]
+    inv = client.post("/api/auth/login", json={"username": "investigator1", "password": "inv123"}).json()["access_token"]
+
+    # Non-admin cannot register users
+    assert client.post(
+        "/api/auth/register",
+        json={"username": "u2", "password": "p2", "role": "guardian"},
+        headers={"Authorization": f"Bearer {inv}"},
+    ).status_code == 403
+
+    import uuid
+    uname = f"u2_{uuid.uuid4().hex[:6]}"
+    # Admin can register users
+    assert client.post(
+        "/api/auth/register",
+        json={"username": uname, "password": "p2", "role": "guardian"},
+        headers={"Authorization": f"Bearer {adm}"},
+    ).status_code == 200
+
+    # Expired token rejected
+    expired = create_sandbox_token("admin", "admin", expires_seconds=-10)
+    assert client.get("/api/payer/assessments", headers={"Authorization": f"Bearer {expired}"}).status_code == 401
+
+    # Investigator cannot approve a case
+    c = client.post("/api/cases", json={"amount": 25000, "payee_upi_id": "refund.support@okaxis"}).json()
+    assert client.post(
+        f"/api/cases/{c['case_id']}/action",
+        json={"action": "APPROVE", "reason": "Looks fine"},
+        headers={"Authorization": f"Bearer {inv}"},
+    ).status_code == 403
+
+    # Logout revokes token
+    assert client.post("/api/auth/logout", headers={"Authorization": f"Bearer {adm}"}).status_code == 200
+    assert client.get("/api/payer/assessments", headers={"Authorization": f"Bearer {adm}"}).status_code == 401
+
+
+def test_phase8_end_to_end_journey():
+    from fastapi.testclient import TestClient
+    from main import app
+
+    client = TestClient(app)
+    # 1. Admin logs in
+    adm_tok = client.post("/api/auth/login", json={"username": "admin", "password": "admin123"}).json()["access_token"]
+    import uuid
+    gname = f"e2e_guard_{uuid.uuid4().hex[:6]}"
+    # 2. Creates a user
+    assert client.post(
+        "/api/auth/register",
+        json={"username": gname, "password": "pw", "role": "guardian"},
+        headers={"Authorization": f"Bearer {adm_tok}"},
+    ).status_code == 200
+    # 3. Investigator logs in
+    inv_tok = client.post("/api/auth/login", json={"username": "investigator1", "password": "inv123"}).json()["access_token"]
+    assert inv_tok
+    # 4. Suspicious transaction is created
+    c = client.post("/api/cases", json={"amount": 25000, "payee_upi_id": "refund.support@okaxis"}).json()
+    cid = c["case_id"]
+    # 5. Case appears in investigation queue
+    q = client.get("/api/cases").json()
+    assert any(item["case_id"] == cid for item in q)
+    # 6. Guardian logs in
+    g_tok = client.post("/api/auth/login", json={"username": gname, "password": "pw"}).json()["access_token"]
+    # 7-8. Guardian reviews & holds the transaction
+    held = client.post(
+        f"/api/cases/{cid}/action",
+        json={"action": "HOLD", "reason": "Reviewing", "actor": "GUARDIAN"},
+        headers={"Authorization": f"Bearer {g_tok}"},
+    ).json()
+    assert held["status"] == "UNDER_INVESTIGATION"
+    # 9-11. Audit ledger records action, dashboard metrics update, audit verification succeeds
+    metrics = client.get("/api/dashboard/metrics").json()
+    assert metrics["total_flagged"] >= 1
+    assert client.get("/api/audit/verify").json()["verified"] is True
+    # 12-13. Guardian logs out & revoked token is rejected
+    assert client.post("/api/auth/logout", headers={"Authorization": f"Bearer {g_tok}"}).status_code == 200
+    assert client.get("/api/payer/assessments", headers={"Authorization": f"Bearer {g_tok}"}).status_code == 401
+
+
+def test_phase11_audit_persists_and_detects_tampering():
+    from rekha_engine.ledger import DutyOfCareLedger
+
+    led = DutyOfCareLedger()
+    led.reset()
+    led.append("TEST_PERSIST", {"amount": 5000})
+    # New instance simulating restart
+    led2 = DutyOfCareLedger()
+    ok, _ = led2.verify_chain()
+    assert ok is True
+    assert len(led2.entries()) == 1
+    led2.tamper_row(0)
+    ok2, msg = led2.verify_chain()
+    assert ok2 is False
+    assert "tampering detected" in msg.lower()
+    led2.reset()
+
+
+def test_coached_victim_all_no_answers_and_reverse_legit_case():
+    from fastapi.testclient import TestClient
+    from main import app
+
+    client = TestClient(app)
+    # Coached victim answers "No" to all 3 questions, but simulated bank feed has 3 slow-prep events
+    res = client.post(
+        "/api/assess/fused",
+        json={
+            "layer1": {
+                "transaction_type": "PAY",
+                "payee_upi_id": "unknown@okaxis",
+                "amount": 5000,
+                "is_new_beneficiary": True,
+                "active_unknown_call": False,
+                "told_keep_secret": False,
+                "asked_screen_share": False,
+            },
+            "layer2": {
+                "events": [
+                    {"event_type": "FD_LIQUIDATION", "hours_ago": 48},
+                    {"event_type": "NEW_BENEFICIARY", "hours_ago": 24},
+                    {"event_type": "LIMIT_INCREASE", "hours_ago": 12},
+                ],
+                "is_declared_planned": False,
+            },
+        },
+    ).json()
+    assert res["layer2"]["recommended_action"] == "INDEPENDENT_VERIFICATION"
+    assert client.get("/api/audit/verify").json()["verified"] is True
+
+    # Reverse case: legitimate user declares planned house deposit 24h+ in advance
+    legit = client.post(
+        "/api/assess/fused",
+        json={
+            "layer1": {
+                "transaction_type": "PAY",
+                "payee_upi_id": "landlord@okicici",
+                "amount": 50000,
+                "user_median_amount": 20000,
+                "is_new_beneficiary": True,
+                "active_unknown_call": False,
+                "told_keep_secret": False,
+                "asked_screen_share": False,
+            },
+            "layer2": {
+                "events": [
+                    {"event_type": "FD_LIQUIDATION", "hours_ago": 48},
+                    {"event_type": "NEW_BENEFICIARY", "hours_ago": 24},
+                    {"event_type": "LARGE_FIRST_TRANSFER", "hours_ago": 1},
+                ],
+                "is_declared_planned": True,
+                "declared_hours_in_advance": 24.0,
+            },
+        },
+    ).json()
+    assert legit["layer2"]["risk_level"] == "LOW"
+
+
+def test_features_2_to_7_end_to_end():
+    from fastapi.testclient import TestClient
+    from main import app
+
+    client = TestClient(app)
+
+    # Feature 2: Fake collect explainer
+    col = client.post(
+        "/api/checks",
+        json={
+            "transaction_type": "COLLECT_REQUEST",
+            "payee_upi_id": "refund.support@okaxis",
+            "amount": 25000,
+            "note": "Refund pending. Approve to receive.",
+        },
+    ).json()
+    assert "debits your account" in col["explanation"].lower()
+
+    # Feature 3: Merchant checkout allow / warn / hold via /v1/assess
+    h = {"X-API-Key": "pk_sandbox_bank_alpha"}
+    allow = client.post("/v1/assess", json={"layer1": {"transaction_type": "PAY", "payee_upi_id": "shop@okicici", "amount": 500, "is_new_beneficiary": False}, "layer2": {"events": []}}, headers=h).json()
+    warn = client.post("/v1/assess", json={"layer1": {"transaction_type": "PAY", "payee_upi_id": "refund.support@okaxis", "amount": 25000}, "layer2": {"events": []}}, headers=h).json()
+    hold = client.post("/v1/assess", json={"layer1": {"transaction_type": "PAY", "payee_upi_id": "new@okaxis", "amount": 480000}, "layer2": {"events": [{"event_type": "FD_LIQUIDATION", "hours_ago": 2}, {"event_type": "NEW_BENEFICIARY", "hours_ago": 1}, {"event_type": "LIMIT_INCREASE", "hours_ago": 0.5}, {"event_type": "LARGE_FIRST_TRANSFER", "hours_ago": 0}]}}, headers=h).json()
+    assert allow["risk_level"] == "LOW"
+    assert warn["risk_level"] in ("MEDIUM", "HIGH")
+    assert hold["risk_level"] == "CRITICAL"
+
+    # Feature 5: Scam message checker (EN + HI + genuine)
+    scam_en = client.post("/api/message-check", json={"text": "You are under digital arrest, pay now"}).json()
+    scam_hi = client.post("/api/message-check", json={"text": "आप डिजिटल अरेस्ट में हैं"}).json()
+    gen_en = client.post("/api/message-check", json={"text": "Your A/c XX1234 is credited with Rs 500"}).json()
+    assert scam_en["flagged"] is True
+    assert scam_hi["flagged"] is True
+    assert gen_en["flagged"] is False
+    assert "safe" not in gen_en["verdict"].lower()
+
+    # Hinglish scam + genuine look-alike
+    hinglish_scam = client.post("/api/message-check", json={"text": "Aapka account block ho jayega, abhi bhejo"}).json()
+    hinglish_legit = client.post("/api/message-check", json={"text": "Aapka parcel delivered ho gaya"}).json()
+    assert hinglish_scam["flagged"] is True
+    assert hinglish_legit["flagged"] is False
+
+
+def test_merchant_hold_on_55_point_slow_prep():
+    from fastapi.testclient import TestClient
+    from main import app
+
+    client = TestClient(app)
+    res = client.post(
+        "/v1/assess",
+        json={
+            "layer1": {"transaction_type": "PAY", "payee_upi_id": "new@okaxis", "amount": 5000},
+            "layer2": {
+                "events": [
+                    {"event_type": "FD_LIQUIDATION", "hours_ago": 48},
+                    {"event_type": "NEW_BENEFICIARY", "hours_ago": 24},
+                    {"event_type": "LIMIT_INCREASE", "hours_ago": 12},
+                ]
+            },
+        },
+        headers={"X-API-Key": "pk_sandbox_bank_alpha"},
+    ).json()
+    assert res["recommended_action"] == "BANK_SIDE_HOLD_REVIEW"
+    assert "hold_id" in res
+
+
+def test_hinglish_negation_awareness():
+    from fastapi.testclient import TestClient
+    from main import app
+
+    client = TestClient(app)
+    for safe_msg in (
+        "Kisi ko bhi OTP batao mat, bank kabhi nahi maangta.",
+        "Fraud se bachein: police case ke naam par paise na bhejein.",
+        "Screen share karo mat, chahe caller bank ka ho.",
+    ):
+        assert client.post("/api/message-check", json={"text": safe_msg}).json()["flagged"] is False
+
+    # "mat" before kaato must NOT clear OTP batao
+    assert client.post("/api/message-check", json={"text": "Phone mat kaato, OTP batao"}).json()["flagged"] is True
+
+    # Threats with "nahi toh", "na bheja to", "karo na" must still be flagged
+    for threat in (
+        "OTP batao nahi toh account block ho jayega.",
+        "Abhi bhejo, na bheja to police case hoga.",
+        "Screen share karo na, sir.",
+    ):
+        assert client.post("/api/message-check", json={"text": threat}).json()["flagged"] is True
+
+
+def test_feedback_requires_analyst_role():
+    from fastapi.testclient import TestClient
+    from main import app
+    from rekha_engine.auth import create_sandbox_token
+
+    client = TestClient(app)
+    payer_tok = create_sandbox_token("payer_x", "payer")
+    inv_tok = create_sandbox_token("inv_x", "bank_reviewer")
+    assert client.post("/api/cases/case_demo/feedback", json={"label": "FALSE_ALARM"}, headers={"Authorization": f"Bearer {payer_tok}"}).status_code == 403
+    assert client.post("/api/cases/case_demo/feedback", json={"label": "FALSE_ALARM"}, headers={"Authorization": f"Bearer {inv_tok}"}).status_code == 200
+
+
+def test_unrelated_guardian_refused_and_cooling_off():
+    from fastapi.testclient import TestClient
+    from main import app
+    from rekha_engine.auth import create_sandbox_token
+
+    client = TestClient(app)
+    p_tok = create_sandbox_token("payer_g", "payer")
+    g1_tok = create_sandbox_token("guard_1", "guardian")
+    g2_tok = create_sandbox_token("guard_2", "guardian")
+
+    client.post("/api/guardian/invite", json={"guardian_uid": "guard_1"}, headers={"Authorization": f"Bearer {p_tok}"})
+    # Unrelated guardian2 cannot accept
+    assert client.post("/api/guardian/accept/payer_g", headers={"Authorization": f"Bearer {g2_tok}"}).status_code == 404
+    # Intended guardian1 enters 24h COOLING_OFF (not immediately ACTIVE)
+    acc = client.post("/api/guardian/accept/payer_g", headers={"Authorization": f"Bearer {g1_tok}"}).json()
+    assert acc["status"] == "COOLING_OFF"
+
+    # Coached 24h+ advance declaration with 4 coercion events (including tamper floor)
+    coached_decl = client.post(
+        "/api/assess/fused",
+        json={
+            "layer1": {
+                "transaction_type": "PAY",
+                "payee_upi_id": "mule@okaxis",
+                "amount": 100000,
+                "is_new_beneficiary": True,
+                "active_unknown_call": False,
+                "told_keep_secret": False,
+                "asked_screen_share": False,
+            },
+            "layer2": {
+                "events": [
+                    {"event_type": "FD_LIQUIDATION", "hours_ago": 48},
+                    {"event_type": "NEW_BENEFICIARY", "hours_ago": 36},
+                    {"event_type": "LIMIT_INCREASE", "hours_ago": 24},
+                    {"event_type": "SAFETY_RULE_DISABLED", "hours_ago": 12},
+                ],
+                "is_declared_planned": True,
+                "declared_hours_in_advance": 24.0,
+            },
+        },
+    ).json()
+    assert coached_decl["fused_score"] >= 80
+    assert coached_decl["risk_level"] == "CRITICAL"
