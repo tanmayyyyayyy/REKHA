@@ -43,10 +43,15 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
         <div className="p-4 space-y-6">
           <div className="flex items-center justify-between">
             {!collapsed && (
-              <div>
-                <RekhaLogo />
-                <div className="text-[11px] text-[#475569] mt-1">
-                  {lang === "hi" ? "वित्तीय जोखिम बुद्धिमत्ता" : "Financial Risk Intelligence"}
+              <div className="flex items-center gap-2.5">
+                <img src="/rekha-logo-ui.png" alt="REKHA" className="w-9 h-9 object-contain shrink-0" />
+                <div>
+                  <div className="font-bold text-base tracking-wide text-[#0F172A] leading-tight">
+                    REKHA
+                  </div>
+                  <div className="text-[11px] text-[#475569] leading-tight">
+                    {lang === "hi" ? "आपके पैसों के लिए लक्ष्मण रेखा" : "Lakshman Rekha for your money"}
+                  </div>
                 </div>
               </div>
             )}
