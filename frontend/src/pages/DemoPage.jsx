@@ -11,6 +11,8 @@ export default function DemoPage() {
   const [step, setStep] = useState(0);
   const [assessment, setAssessment] = useState(null);
   const [bankFeedLoaded, setBankFeedLoaded] = useState(false);
+  const [bankFeedError, setBankFeedError] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     fetch(`${API}/api/scenarios`)
@@ -19,6 +21,12 @@ export default function DemoPage() {
       .catch(() => {});
     const tok = localStorage.getItem("rekha_token");
     if (tok) {
+      try {
+        const payload = JSON.parse(atob(tok.split(".")[1]));
+        setIsAdmin(payload?.role === "admin");
+      } catch {
+        setIsAdmin(false);
+      }
       fetch(`${API}/api/bank-feed`, { headers: { Authorization: `Bearer ${tok}` } })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
@@ -89,24 +97,54 @@ export default function DemoPage() {
             </button>
             <button
               type="button"
+              disabled={!isAdmin}
               onClick={async () => {
+                setBankFeedError("");
                 const tok = localStorage.getItem("rekha_token");
-                if (!tok) return;
+                if (!tok) {
+                  setBankFeedError("Sign in as admin to load demo events.");
+                  return;
+                }
                 const ep = bankFeedLoaded ? "/api/bank-feed/clear" : "/api/bank-feed/load-coercion";
-                const r = await fetch(`${API}${ep}`, {
-                  method: "POST",
-                  headers: { Authorization: `Bearer ${tok}` },
-                });
-                if (r.ok) setBankFeedLoaded(!bankFeedLoaded);
+                try {
+                  const r = await fetch(`${API}${ep}`, {
+                    method: "POST",
+                    headers: { Authorization: `Bearer ${tok}` },
+                  });
+                  if (!r.ok) {
+                    const err = await r.json().catch(() => ({}));
+                    setBankFeedError(err.detail || `Request failed (${r.status})`);
+                    return;
+                  }
+                  setBankFeedLoaded(!bankFeedLoaded);
+                } catch {
+                  setBankFeedError("Network error while updating bank feed.");
+                }
               }}
-              className={`px-3 py-2 rounded-lg text-xs font-semibold border cursor-pointer ${
-                bankFeedLoaded
-                  ? "bg-[#FEF3C7] text-[#92400E] border-[#92400E]/30"
-                  : "bg-white text-[#0F172A] border-[#0F172A]/15"
+              className={`px-3 py-2 rounded-lg text-xs font-semibold border ${
+                !isAdmin
+                  ? "bg-[#F8FAFC] text-[#475569] border-[#0F172A]/15 opacity-60 cursor-not-allowed"
+                  : bankFeedLoaded
+                  ? "bg-[#FEF3C7] text-[#92400E] border-[#92400E]/30 cursor-pointer"
+                  : "bg-white text-[#0F172A] border-[#0F172A]/15 cursor-pointer"
               }`}
             >
               {bankFeedLoaded ? "72h Bank Feed: Loaded (Clear)" : "72h Bank Feed: Load Events"}
             </button>
+            {!isAdmin && (
+              <span className="text-xs text-[#475569] self-center">
+                Sign in as admin to load demo events ({" "}
+                <a href="/cases" className="text-[#1D4ED8] underline font-medium">
+                  Sign in
+                </a>
+                ).
+              </span>
+            )}
+            {bankFeedError && (
+              <span className="text-xs text-[#B91C1C] font-medium self-center">
+                {bankFeedError}
+              </span>
+            )}
             <button
               onClick={() => handleSelect("demo2_digital_arrest")}
               className={`px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer ${
