@@ -45,17 +45,58 @@ export default function InvestigationFlow() {
   const [ledger, setLedger] = useState({ verified: true, entries: [] });
   const [metrics, setMetrics] = useState({ total_flagged: 0, pending: 0, held_amount: 0, escalated: 0, resolved: 0 });
   const [loading, setLoading] = useState(true);
+  const [token, setToken] = useState(() => localStorage.getItem("rekha_token") || "");
+  const [username, setUsername] = useState("guardian1");
+  const [password, setPassword] = useState("guard123");
+  const [authMsg, setAuthMsg] = useState("");
+
+  const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setAuthMsg("");
+    const r = await fetch(`${API}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    if (!r.ok) {
+      setAuthMsg("Invalid credentials");
+      return;
+    }
+    const d = await r.json();
+    localStorage.setItem("rekha_token", d.access_token);
+    setToken(d.access_token);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("rekha_token");
+    setToken("");
+    setCases([]);
+    setLedger({ verified: true, entries: [] });
+  };
 
   const loadAll = async () => {
+    if (!token) {
+      setLoading(false);
+      return;
+    }
     try {
       const [cRes, lRes, mRes] = await Promise.all([
-        fetch(`${API}/api/cases?status=${filter}&sort_by=${sortBy}`).then((r) => r.json()),
-        fetch(`${API}/api/ledger`).then((r) => r.json()),
-        fetch(`${API}/api/dashboard/metrics`).then((r) => r.json()),
+        fetch(`${API}/api/cases?status=${filter}&sort_by=${sortBy}`, { headers: authHeaders }),
+        fetch(`${API}/api/ledger`, { headers: authHeaders }),
+        fetch(`${API}/api/dashboard/metrics`),
       ]);
-      setCases(Array.isArray(cRes) ? cRes : []);
-      setLedger(lRes || { verified: true, entries: [] });
-      if (mRes && typeof mRes.total_flagged === "number") setMetrics(mRes);
+      if (cRes.status === 401 || lRes.status === 401) {
+        setAuthMsg("Please sign in");
+        setToken("");
+        localStorage.removeItem("rekha_token");
+        return;
+      }
+      setCases(Array.isArray(await cRes.clone().json()) ? await cRes.json() : []);
+      setLedger((await lRes.json()) || { verified: true, entries: [] });
+      const mData = await mRes.json();
+      if (mData && typeof mData.total_flagged === "number") setMetrics(mData);
     } finally {
       setLoading(false);
     }
@@ -63,12 +104,12 @@ export default function InvestigationFlow() {
 
   useEffect(() => {
     loadAll().catch(() => {});
-  }, [filter, sortBy]);
+  }, [filter, sortBy, token]);
 
   const triggerFlaggedTx = async () => {
     const c = await fetch(`${API}/api/cases`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...authHeaders },
       body: JSON.stringify({
         customer_id: "cust_001",
         payee_upi_id: "refund.support@okaxis",
@@ -86,7 +127,7 @@ export default function InvestigationFlow() {
     setError("");
     const r = await fetch(`${API}/api/cases/${selected.case_id}/action`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...authHeaders },
       body: JSON.stringify({ action, reason, actor: "GUARDIAN" }),
     });
     if (!r.ok) {
@@ -114,7 +155,35 @@ export default function InvestigationFlow() {
       subtitle="Monitor, investigate and manage suspicious financial transactions."
     >
       <div className="space-y-6">
-        <div className="flex justify-end">
+        {!token ? (
+          <form onSubmit={handleLogin} className="bg-white rounded-xl border border-[#0F172A]/10 p-5 max-w-md space-y-3">
+            <h2 className="text-base font-bold">Please sign in</h2>
+            <input
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Username"
+              className="w-full px-3 py-2 rounded-lg border border-[#0F172A]/20 text-sm"
+            />
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Password"
+              className="w-full px-3 py-2 rounded-lg border border-[#0F172A]/20 text-sm"
+            />
+            {authMsg && <p className="text-xs text-[#B91C1C] font-medium">{authMsg}</p>}
+            <button type="submit" className="w-full py-2.5 rounded-lg bg-[#1D4ED8] text-white text-sm font-semibold cursor-pointer">
+              Sign in
+            </button>
+          </form>
+        ) : (
+        <div className="flex justify-end gap-2">
+          <button
+            onClick={handleLogout}
+            className="px-3 py-2 rounded-lg border border-[#0F172A]/20 text-sm font-medium cursor-pointer"
+          >
+            Sign out
+          </button>
           <button
             onClick={triggerFlaggedTx}
             className="px-4 py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1e40af] text-white text-sm font-semibold cursor-pointer"
@@ -122,6 +191,7 @@ export default function InvestigationFlow() {
             + Simulate Flagged Transaction
           </button>
         </div>
+        )}
 
         {/* 5 Live KPI Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
