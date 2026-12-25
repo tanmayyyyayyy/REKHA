@@ -8,6 +8,9 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Activity,
+  PhoneCall,
+  AlertOctagon,
+  X,
 } from "lucide-react";
 import RekhaLogo from "./RekhaLogo";
 
@@ -24,6 +27,7 @@ const NAV = [
 
 export default function SidebarLayout({ title, subtitle, lang = "en", children }) {
   const [collapsed, setCollapsed] = useState(false);
+  const [sosOpen, setSosOpen] = useState(false);
   const [healthy, setHealthy] = useState(null);
 
   useEffect(() => {
@@ -83,6 +87,79 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
               </NavLink>
             ))}
           </nav>
+          <button
+            type="button"
+            onClick={() => setSosOpen(true)}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-bold cursor-pointer"
+          >
+            <AlertOctagon className="w-4 h-4 shrink-0" />
+            {!collapsed && <span>{lang === "hi" ? "आपातकालीन मदद (1930)" : "Emergency Help (1930)"}</span>}
+          </button>
+
+          {sosOpen && (
+            <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+              <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl border border-[#B91C1C]/30">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-[#B91C1C] font-bold text-lg">
+                    <AlertOctagon className="w-5 h-5" />
+                    <span>{lang === "hi" ? "आपातकालीन साइबर फ्रॉड मदद" : "Emergency Cyber Fraud Help"}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSosOpen(false)}
+                    className="p-1.5 rounded-lg hover:bg-[#F1F5F9] text-[#475569] cursor-pointer"
+                    aria-label="Close"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <p className="text-sm text-[#0F172A] font-medium">
+                  {lang === "hi"
+                    ? "घबराएं नहीं। गोल्डन आवर (पहले कुछ घंटों) में तुरंत कार्रवाई करने से पैसे फ्रीज़ होने की संभावना बढ़ जाती है।"
+                    : "Stay calm. Acting within the Golden Hour (first few hours) gives the best chance to freeze stolen funds."}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <a
+                    href="tel:1930"
+                    className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-sm font-bold"
+                  >
+                    <PhoneCall className="w-4 h-4" />
+                    {lang === "hi" ? "1930 पर कॉल करें" : "Call 1930 Now"}
+                  </a>
+                  <a
+                    href="https://cybercrime.gov.in"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-center py-2.5 px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1e40af] text-white text-sm font-semibold"
+                  >
+                    cybercrime.gov.in
+                  </a>
+                </div>
+                <ol className="list-decimal pl-5 space-y-1.5 text-xs text-[#0F172A]/85">
+                  <li>
+                    {lang === "hi"
+                      ? "यदि आप किसी 'डिजिटल अरेस्ट' या धमकी भरी कॉल पर हैं, तो तुरंत फ़ोन काट दें। असली पुलिस/CBI कभी वीडियो कॉल पर पैसे नहीं मांगती।"
+                      : "If you are on a threat or 'Digital Arrest' call right now, hang up immediately. Real Police/CBI never demand money on calls."}
+                  </li>
+                  <li>
+                    {lang === "hi"
+                      ? "अपने बैंक की आधिकारिक हेल्पलाइन पर कॉल करके UPI/नेटबैंकिंग अस्थायी रूप से ब्लॉक कराएं।"
+                      : "Call your bank's official helpline to temporarily freeze UPI/netbanking and dispute the transaction."}
+                  </li>
+                  <li>
+                    {lang === "hi"
+                      ? "संदिग्ध कॉल/SMS/WhatsApp की रिपोर्ट Chakshu (sancharsaathi.gov.in) पर करें।"
+                      : "Report scam calls, SMS, or WhatsApp numbers on Chakshu (sancharsaathi.gov.in)."}
+                  </li>
+                  <li>
+                    {lang === "hi"
+                      ? "सावधान: पैसे वापस दिलाने के नाम पर किसी को भी अलग से शुल्क न दें।"
+                      : "Beware of recovery scams: never pay anyone claiming they can recover your money for a fee."}
+                  </li>
+                </ol>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="p-4 border-t border-[#0F172A]/10 text-xs text-[#475569]">
