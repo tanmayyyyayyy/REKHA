@@ -756,6 +756,15 @@ def test_hindi_collect_request_logs_lang_and_reason_codes():
     assert p["lang"] == "hi"
     assert "SUSPICIOUS_COLLECT" in p["reason_codes"]
 
+
+def test_assess_layer1_endpoint_returns_200():
+    from fastapi.testclient import TestClient
+    from main import app
+
+    client = TestClient(app)
+    res = client.post("/api/assess/layer1", json={"transaction_type": "PAY", "payee_upi_id": "friend@okicici", "amount": 500})
+    assert res.status_code == 200
+
     # Coached 24h+ advance declaration with 4 coercion events (including tamper floor)
     coached_decl = client.post(
         "/api/assess/fused",

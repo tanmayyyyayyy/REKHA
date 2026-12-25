@@ -345,7 +345,7 @@ def update_rules(payload: RekhaRulesPayload, user: AuthUser = Depends(require_ro
 
 @app.post("/api/assess/layer1")
 def api_assess_layer1(payload: Layer1Payload) -> dict[str, Any]:
-    res = assess_layer1(Layer1Request(**payload.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events"})))
+    res = assess_layer1(Layer1Request(**payload.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events", "lang"})))
     data = asdict(res)
     ledger.append("LAYER1_ASSESSMENT", {"risk_score": data["risk_score"], "risk_level": data["risk_level"]})
     return data
