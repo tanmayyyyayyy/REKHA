@@ -4,6 +4,7 @@ import { ProductHome } from "./pages/ProductFlow";
 import { GuardianPage } from "./pages/OpsPages";
 import IntelligenceLab from "./pages/IntelligenceLab";
 import InvestigationFlow from "./pages/InvestigationFlow";
+import MerchantCheckout from "./pages/MerchantCheckout";
 
 export default function App() {
   return (
@@ -14,6 +15,7 @@ export default function App() {
         <Route path="/demo" element={<DemoPage />} />
         <Route path="/intelligence" element={<IntelligenceLab />} />
         <Route path="/cases" element={<InvestigationFlow />} />
+        <Route path="/checkout" element={<MerchantCheckout />} />
       </Routes>
     </BrowserRouter>
   );

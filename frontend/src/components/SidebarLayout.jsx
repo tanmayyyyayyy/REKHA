@@ -18,6 +18,7 @@ const NAV = [
   { to: "/demo", label: "Demo Centre", hi: "डेमो केंद्र", icon: PlayCircle },
   { to: "/intelligence", label: "Intelligence Lab", hi: "इंटेलिजेंस लैब", icon: BrainCircuit },
   { to: "/cases", label: "Investigation Queue", hi: "जांच कतार", icon: FolderSearch },
+  { to: "/checkout", label: "Merchant Checkout", hi: "मर्चेंट चेकआउट", icon: ShieldCheck },
 ];
 
 export default function SidebarLayout({ title, subtitle, lang = "en", children }) {
