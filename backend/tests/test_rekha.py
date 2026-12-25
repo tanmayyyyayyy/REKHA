@@ -323,8 +323,8 @@ def test_phase5_auth_rbac_and_expired_token():
     client = TestClient(app)
     assert client.post("/api/auth/login", json={"username": "admin", "password": "wrong"}).status_code == 401
 
-    adm = client.post("/api/auth/login", json={"username": "admin", "password": "admin123"}).json()["access_token"]
-    inv = client.post("/api/auth/login", json={"username": "investigator1", "password": "inv123"}).json()["access_token"]
+    adm = create_sandbox_token("admin", "admin")
+    inv = create_sandbox_token("investigator1", "bank_reviewer")
 
     # Non-admin cannot register users
     assert client.post(
@@ -362,20 +362,27 @@ def test_phase5_auth_rbac_and_expired_token():
 def test_phase8_end_to_end_journey():
     from fastapi.testclient import TestClient
     from main import app
+    from rekha_engine.auth import create_sandbox_token
 
     client = TestClient(app)
-    # 1. Admin logs in
-    adm_tok = client.post("/api/auth/login", json={"username": "admin", "password": "admin123"}).json()["access_token"]
+    # 1. Admin token
+    adm_tok = create_sandbox_token("admin", "admin")
     import uuid
     gname = f"e2e_guard_{uuid.uuid4().hex[:6]}"
-    # 2. Creates a user
+    iname = f"e2e_inv_{uuid.uuid4().hex[:6]}"
+    # 2. Creates users
     assert client.post(
         "/api/auth/register",
         json={"username": gname, "password": "pw", "role": "guardian"},
         headers={"Authorization": f"Bearer {adm_tok}"},
     ).status_code == 200
+    assert client.post(
+        "/api/auth/register",
+        json={"username": iname, "password": "pw", "role": "bank_reviewer"},
+        headers={"Authorization": f"Bearer {adm_tok}"},
+    ).status_code == 200
     # 3. Investigator logs in
-    inv_tok = client.post("/api/auth/login", json={"username": "investigator1", "password": "inv123"}).json()["access_token"]
+    inv_tok = client.post("/api/auth/login", json={"username": iname, "password": "pw"}).json()["access_token"]
     assert inv_tok
     # 4. Suspicious transaction is created
     c = client.post("/api/cases", json={"amount": 25000, "payee_upi_id": "refund.support@okaxis"}, headers={"Authorization": f"Bearer {inv_tok}"}).json()
