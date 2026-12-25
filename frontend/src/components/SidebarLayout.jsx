@@ -17,8 +17,8 @@ import RekhaLogo from "./RekhaLogo";
 const API = "http://localhost:8000";
 
 const NAV = [
-  { to: "/home", label: "Overview", hi: "मुख्य पृष्ठ", icon: ShieldCheck },
-  { to: "/", label: "Payment Check", hi: "पेमेंट जांच", icon: ShieldCheck },
+  { to: "/", label: "Overview", hi: "मुख्य पृष्ठ", icon: ShieldCheck },
+  { to: "/check", label: "Payment Check", hi: "पेमेंट जांच", icon: ShieldCheck },
   { to: "/demo", label: "Demo Centre", hi: "डेमो केंद्र", icon: PlayCircle },
   { to: "/intelligence", label: "Intelligence Lab", hi: "इंटेलिजेंस लैब", icon: BrainCircuit },
   { to: "/cases", label: "Investigation Queue", hi: "जांच कतार", icon: FolderSearch },
@@ -73,7 +73,7 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
               <NavLink
                 key={to}
                 to={to}
-                end={to === "/"}
+                end={to === "/" || to === "/check"}
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                     isActive

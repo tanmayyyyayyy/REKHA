@@ -11,7 +11,8 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<ProductHome />} />
+        <Route path="/" element={<PublicHome />} />
+        <Route path="/check" element={<ProductHome />} />
         <Route path="/home" element={<PublicHome />} />
         <Route path="/guardian" element={<GuardianPage />} />
         <Route path="/demo" element={<DemoPage />} />

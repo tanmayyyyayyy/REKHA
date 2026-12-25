@@ -49,7 +49,7 @@ export default function PublicHome() {
         </div>
       </div>
       <nav style={{ display: "flex", flexWrap: "wrap", gap: "18px", alignItems: "center", fontSize: "13px", fontWeight: 600 }}>
-        <Link to="/" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "पेमेंट जांच" : "Payment Check"}</Link>
+        <Link to="/check" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "पेमेंट जांच" : "Payment Check"}</Link>
         <Link to="/demo" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "डेमो केंद्र" : "Demo Centre"}</Link>
         <Link to="/checkout" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "मर्चेंट चेकआउट" : "Merchant Checkout"}</Link>
         <Link to="/intelligence" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "इंटेलिजेंस लैब" : "Intelligence Lab"}</Link>
@@ -77,10 +77,10 @@ export default function PublicHome() {
         </p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
           <Link to="/demo" style={{ padding: "15px 28px", borderRadius: "12px", background: "#1D4ED8", color: "#ffffff", fontWeight: "600", textDecoration: "none" }}>{hi ? "डेमो देखें" : "Watch Demo"}</Link>
-          <Link to="/" style={{ padding: "14px 28px", borderRadius: "12px", border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F172A", fontWeight: "600", textDecoration: "none" }}>{hi ? "पेमेंट जांचें" : "Check a Payment"}</Link>
+          <Link to="/check" style={{ padding: "14px 28px", borderRadius: "12px", border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F172A", fontWeight: "600", textDecoration: "none" }}>{hi ? "पेमेंट जांचें" : "Check a Payment"}</Link>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "10px" }}>
-          <Link to="/" style={{ padding: "10px 12px", borderRadius: "10px", background: "#FFFFFF", border: "1px solid #E2E8F0", color: "#0F172A", textDecoration: "none", fontSize: "12px" }}>
+          <Link to="/check" style={{ padding: "10px 12px", borderRadius: "10px", background: "#FFFFFF", border: "1px solid #E2E8F0", color: "#0F172A", textDecoration: "none", fontSize: "12px" }}>
             <div style={{ fontWeight: 700, color: "#1D4ED8" }}>{hi ? "1. पेमेंट जांचें" : "1. Check Payment"}</div>
             <div style={{ color: "#475569", marginTop: "2px" }}>{hi ? "UPI / QR / कलेक्ट" : "UPI, QR or Collect"}</div>
           </Link>
@@ -152,13 +152,13 @@ export default function PublicHome() {
         <h3 style={{ margin: "0", font: "700 22px 'Space Grotesk', sans-serif" }}>{hi ? "नकली कलेक्ट रिक्वेस्ट" : "Fake collect request"}</h3>
         <p style={{ margin: "0", lineHeight: "1.6", color: "#334155" }}>{hi ? "\"रिफंड\" के नाम पर आई रिक्वेस्ट असल में पैसे मांगती है।" : "A request disguised as a \"refund\" actually asks to take your money."}</p>
         <p style={{ margin: "0", padding: "14px", borderRadius: "12px", background: "#B91C1C", color: "#ffffff", fontWeight: "600" }}>{hi ? "मंज़ूरी देने पर ₹5,000 जाएंगे। मिलेंगे नहीं।" : "Approving will SEND ₹5,000. You will not receive it."}</p>
-        <Link to="/" style={{ fontWeight: "600", color: "#1D4ED8", textDecoration: "none", fontSize: "14px" }}>{hi ? "कलेक्ट रिक्वेस्ट जांचें →" : "Check a collect request →"}</Link>
+        <Link to="/check" style={{ fontWeight: "600", color: "#1D4ED8", textDecoration: "none", fontSize: "14px" }}>{hi ? "कलेक्ट रिक्वेस्ट जांचें →" : "Check a collect request →"}</Link>
       </article>
       <article style={{ padding: "28px", borderRadius: "20px", background: "#ffffff", border: "1px solid #E2E8F0", display: "flex", flexDirection: "column", gap: "14px" }}>
         <h3 style={{ margin: "0", font: "700 22px 'Space Grotesk', sans-serif" }}>{hi ? "संदिग्ध संदेश" : "Suspicious message"}</h3>
         <p style={{ margin: "0", lineHeight: "1.6", color: "#334155" }}>{hi ? "SMS या WhatsApp पेस्ट करें। यह जांच धमकी भरी लाइनों को पकड़ती है।" : "Paste an SMS or WhatsApp message. Phrase-based checks flag coercive lines."}</p>
         <p style={{ margin: "0", padding: "14px", borderRadius: "12px", background: "#F1F5F9" }}>"OTP batao nahi toh account block ho jayega"</p>
-        <Link to="/" style={{ fontWeight: "600", color: "#1D4ED8", textDecoration: "none", fontSize: "14px" }}>{hi ? "संदेश जांचें →" : "Check a message →"}</Link>
+        <Link to="/check" style={{ fontWeight: "600", color: "#1D4ED8", textDecoration: "none", fontSize: "14px" }}>{hi ? "संदेश जांचें →" : "Check a message →"}</Link>
       </article>
       <article style={{ padding: "28px", borderRadius: "20px", background: "#ffffff", border: "1px solid #E2E8F0", display: "flex", flexDirection: "column", gap: "14px" }}>
         <h3 style={{ margin: "0", font: "700 22px 'Space Grotesk', sans-serif" }}>{hi ? "बैंक और मर्चेंट" : "Banks & merchants"}</h3>
@@ -185,7 +185,7 @@ export default function PublicHome() {
     </h2>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))", gap: "14px" }}>
       {[
-        { to: "/", title: hi ? "पेमेंट जांच" : "Payment Check", desc: hi ? "UPI, QR और कलेक्ट जांचें" : "Check UPI, QR & Collect" },
+        { to: "/check", title: hi ? "पेमेंट जांच" : "Payment Check", desc: hi ? "UPI, QR और कलेक्ट जांचें" : "Check UPI, QR & Collect" },
         { to: "/demo", title: hi ? "डेमो केंद्र" : "Demo Centre", desc: hi ? "डिजिटल अरेस्ट सिमुलेशन" : "Interactive scam demos" },
         { to: "/checkout", title: hi ? "मर्चेंट चेकआउट" : "Merchant Checkout", desc: hi ? "लाइव /v1/assess API" : "Live /v1/assess API" },
         { to: "/cases", title: hi ? "जांच कतार" : "Investigation Queue", desc: hi ? "केस और SHA-256 लेजर" : "Cases & SHA-256 ledger" },
