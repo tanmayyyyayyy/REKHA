@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import RekhaLogo from "../components/RekhaLogo";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap";
 
@@ -42,7 +43,7 @@ export default function PublicHome() {
   <div style={{ maxWidth: "1160px", margin: "0 auto", padding: "0 24px" }}>
     <header style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "16px", padding: "20px 0" }}>
       <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-        <img src="/rekha-logo.png" alt="REKHA" style={{ width: "36px", height: "36px", borderRadius: "10px", objectFit: "cover", background: "#FFFFFF", padding: "2px" }} />
+        <RekhaLogo size={36} />
         <div>
           <div style={{ font: "700 22px 'Space Grotesk', sans-serif", letterSpacing: "0.04em", lineHeight: 1.1 }}>REKHA</div>
           <div style={{ fontSize: "12px", color: "#94A3B8" }}>{hi ? "आपके पैसों के लिए लक्ष्मण रेखा" : "Lakshman Rekha for your money"}</div>
