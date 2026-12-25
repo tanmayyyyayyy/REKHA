@@ -860,7 +860,11 @@ def create_payment_check(
         )
         db.add(row)
         db.commit()
-        created_at_iso = row.created_at.isoformat() if row.created_at else None
+        created_at_iso = (
+            row.created_at.isoformat() + "Z"
+            if row.created_at and row.created_at.tzinfo is None
+            else (row.created_at.isoformat() if row.created_at else None)
+        )
 
     code_map = {
         "SUSPICIOUS_COLLECT": "SUSPICIOUS_COLLECT",
@@ -923,7 +927,11 @@ def list_payment_checks(user: AuthUser = Depends(get_current_user)) -> list[dict
         return [
             {
                 "check_id": r.check_id,
-                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "created_at": (
+                    r.created_at.isoformat() + "Z"
+                    if r.created_at and r.created_at.tzinfo is None
+                    else (r.created_at.isoformat() if r.created_at else None)
+                ),
                 "payee_upi_id": r.payee_upi_id,
                 "amount": r.amount,
                 "transaction_type": r.transaction_type,
