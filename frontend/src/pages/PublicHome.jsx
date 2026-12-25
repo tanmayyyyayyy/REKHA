@@ -1,258 +1,126 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ShieldAlert, Languages, Building2, Info, Pause, Play } from "lucide-react";
 
-const EVENTS = [
-  "FD broken",
-  "New payee added",
-  "Limit raised",
-  "Safety rule turned off",
-];
+const FONTS = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap";
+
+const CSS = `
+.a{animation-duration:11s;animation-iteration-count:infinite;animation-timing-function:ease-out}
+.paused .a{animation-play-state:paused}
+.call{animation-name:rk-call}.n1{animation-name:rk-n1}.n2{animation-name:rk-n2}.n3{animation-name:rk-n3}.n4{animation-name:rk-n4}
+.s0{animation-name:rk-s0}.s1{animation-name:rk-s1}.s2{animation-name:rk-s2}.s3{animation-name:rk-s3}.s4{animation-name:rk-s4}
+.bar{transform-origin:left;animation-name:rk-bar}.sheet{animation-name:rk-sheet}.draw{stroke-dasharray:1;animation-name:rk-draw}
+.verdict{animation-name:rk-verdict}.flash{animation-name:rk-flash}
+@keyframes rk-call{0%{opacity:0;transform:translateY(-30px)}6%,100%{opacity:1;transform:none}}
+@keyframes rk-n1{0%,10%{opacity:.3}14%,100%{opacity:1}}
+@keyframes rk-n2{0%,21%{opacity:.3}25%,100%{opacity:1}}
+@keyframes rk-n3{0%,32%{opacity:.3}36%,100%{opacity:1}}
+@keyframes rk-n4{0%,43%{opacity:.3}47%,100%{opacity:1}}
+@keyframes rk-s0{0%,11%{opacity:1}12%,100%{opacity:0}}
+@keyframes rk-s1{0%,11%{opacity:0}12%,22%{opacity:1}23%,100%{opacity:0}}
+@keyframes rk-s2{0%,22%{opacity:0}23%,33%{opacity:1}34%,100%{opacity:0}}
+@keyframes rk-s3{0%,33%{opacity:0}34%,44%{opacity:1}45%,100%{opacity:0}}
+@keyframes rk-s4{0%,44%{opacity:0}45%,100%{opacity:1}}
+@keyframes rk-bar{0%,10%{transform:scaleX(0)}14%,21%{transform:scaleX(.12)}25%,32%{transform:scaleX(.29)}36%,43%{transform:scaleX(.65)}47%,100%{transform:scaleX(1)}}
+@keyframes rk-sheet{0%,50%{opacity:0;transform:translateY(40px)}58%,100%{opacity:1;transform:none}}
+@keyframes rk-draw{0%,62%{stroke-dashoffset:1;opacity:0}63%{opacity:1}72%,100%{stroke-dashoffset:0;opacity:1}}
+@keyframes rk-verdict{0%,70%{opacity:0;transform:scale(1.15)}76%,100%{opacity:1;transform:none}}
+@keyframes rk-flash{0%,68%{opacity:0}73%{opacity:.9}84%,100%{opacity:.45}}
+@media (prefers-reduced-motion: reduce){.a{animation:none}}
+`;
 
 export default function PublicHome() {
   const [paused, setPaused] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
-  const [tick, setTick] = useState(0);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(mq.matches);
-    const onChange = (e) => setReducedMotion(e.matches);
-    mq.addEventListener?.("change", onChange);
-    return () => mq.removeEventListener?.("change", onChange);
-  }, []);
-
-  useEffect(() => {
-    if (reducedMotion || paused) return;
-    const id = setInterval(() => {
-      setTick((t) => (t + 1) % 80);
-    }, 100);
-    return () => clearInterval(id);
-  }, [reducedMotion, paused]);
-
-  // 8s cycle = 80 ticks of 100ms
-  const activeTick = reducedMotion ? 79 : tick;
-  const visibleEvents =
-    activeTick >= 40 ? 4 : Math.min(4, Math.floor(activeTick / 10) + 1);
-  const rupeeProgress =
-    activeTick < 40 ? 0 : Math.min(1, (activeTick - 40) / 18);
-  const lineDrawn = activeTick >= 55;
-  const stopped = activeTick >= 60;
-
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] overflow-x-hidden">
-      {/* Top Bar */}
-      <header className="max-w-5xl mx-auto px-4 py-5 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#1D4ED8] text-white font-bold flex items-center justify-center text-sm">
-            R
-          </div>
-          <div>
-            <div className="font-bold text-base leading-tight">REKHA</div>
-            <div className="text-xs text-[#475569]">Lakshman Rekha for your money</div>
-          </div>
+    <>
+      <link rel="stylesheet" href={FONTS} />
+      <style>{CSS}</style>
+      <div className={paused ? "rk paused" : "rk"} style={{ background: "#F8FAFC", color: "#0F172A", fontFamily: "Inter, sans-serif", overflow: "hidden" }}>
+
+<div style={{ background: "#070D1F", color: "#F8FAFC", backgroundImage: "linear-gradient(rgba(148,163,184,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.07) 1px, transparent 1px)", backgroundSize: "48px 48px" }}>
+  <div style={{ maxWidth: "1160px", margin: "0 auto", padding: "0 24px" }}>
+    <header style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "12px", padding: "24px 0" }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: "12px", flexWrap: "wrap" }}><span style={{ font: "700 26px 'Space Grotesk', sans-serif", letterSpacing: "0.04em" }}>REKHA</span><span style={{ fontSize: "13px", color: "#94A3B8" }}>Lakshman Rekha for your money</span></div>
+      <button type="button" onClick={() => setPaused((p) => !p)} style={{ minHeight: "44px", minWidth: "130px", borderRadius: "999px", border: "1px solid #334155", background: "#0F172A", color: "#F8FAFC", font: "600 13px Inter, sans-serif", cursor: "pointer" }}>{paused ? "Play" : "Pause motion"}</button>
+    </header>
+
+    <main style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "48px", padding: "24px 0 32px" }}>
+      <section style={{ flex: "1 1 320px", minWidth: "0", display: "flex", flexDirection: "column", gap: "24px" }}>
+        <h1 style={{ margin: "0", font: "700 clamp(44px, 6.4vw, 80px)/1.02 'Space Grotesk', sans-serif", letterSpacing: "-0.03em" }}>Paise jaane se <span style={{ color: "#FF5A5A" }}>pehle</span> ek rekha.</h1>
+        <p style={{ margin: "0", fontSize: "19px", lineHeight: "1.6", color: "#CBD5E1", maxWidth: "29em" }}>Scam aakhri payment se shuru nahi hota. REKHA pichhle 72 ghanton ke ishare jodta hai aur Hindi ya English mein batata hai ki rukna kyun hai.</p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
+          <Link to="/demo" style={{ padding: "15px 28px", borderRadius: "12px", background: "#2563EB", color: "#ffffff", fontWeight: "600", textDecoration: "none" }}>Demo dekho</Link>
+          <Link to="/" style={{ padding: "14px 28px", borderRadius: "12px", border: "1px solid #475569", color: "#F8FAFC", fontWeight: "600", textDecoration: "none" }}>Payment check karo</Link>
         </div>
-        <Link
-          to="/"
-          className="text-xs font-semibold text-[#1D4ED8] hover:underline"
-        >
-          Payment Check
-        </Link>
-      </header>
-
-      <main className="max-w-5xl mx-auto px-4 pb-16 space-y-12">
-        {/* Hero */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center pt-4">
-          <div className="lg:col-span-6 space-y-5">
-            <span className="inline-block px-3 py-1 rounded-full bg-[#1D4ED8]/10 text-[#1D4ED8] text-xs font-semibold">
-              Lakshman Rekha for your money
+        <div style={{ display: "flex", flexDirection: "column", gap: "10px", padding: "20px", borderRadius: "16px", border: "1px solid #1E293B", background: "#0C1530" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "12px" }}>
+            <span style={{ fontSize: "13px", color: "#94A3B8" }}>Risk score (simulated example)</span>
+            <span style={{ display: "grid", font: "700 36px 'Space Grotesk', sans-serif", textAlign: "right" }}>
+              <span className="a s0" style={{ gridArea: "1 / 1", opacity: "0" }}>0</span>
+              <span className="a s1" style={{ gridArea: "1 / 1", opacity: "0" }}>10</span>
+              <span className="a s2" style={{ gridArea: "1 / 1", opacity: "0" }}>25</span>
+              <span className="a s3" style={{ gridArea: "1 / 1", opacity: "0" }}>55</span>
+              <span className="a s4" style={{ gridArea: "1 / 1", color: "#FF5A5A" }}>85</span>
             </span>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0F172A]">
-              Scam ko aakhri payment se pehle pakdo.
-            </h1>
-            <p className="text-base text-[#475569] leading-relaxed">
-              REKHA looks at coercion signals across 72 hours and explains in Hindi or English why you should stop.
-            </p>
-            <div className="flex flex-wrap gap-3 pt-1">
-              <Link
-                to="/demo"
-                className="px-5 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1e40af] text-white text-sm font-semibold"
-              >
-                Demo dekho
-              </Link>
-              <Link
-                to="/"
-                className="px-5 py-2.5 rounded-xl bg-white border border-[#0F172A]/20 hover:bg-[#F1F5F9] text-[#0F172A] text-sm font-semibold"
-              >
-                Payment check karo
-              </Link>
+          </div>
+          <div style={{ height: "10px", borderRadius: "5px", background: "#1E293B", overflow: "hidden" }}><div className="a bar" style={{ width: "85%", height: "10px", background: "#FF5A5A" }}></div></div>
+        </div>
+      </section>
+
+      <section aria-label="Simulated example: a scam caller pushes a payment and REKHA says do not pay yet" style={{ flex: "1 1 320px", minWidth: "0", display: "flex", justifyContent: "center" }}>
+        <div style={{ position: "relative", width: "100%", maxWidth: "340px" }}>
+          <div className="a flash" style={{ position: "absolute", inset: "-30px", borderRadius: "80px", background: "#FF3B3B", filter: "blur(70px)", opacity: "0.45" }}></div>
+          <div style={{ position: "relative", boxSizing: "border-box", height: "610px", borderRadius: "44px", border: "8px solid #1E293B", background: "#F8FAFC", color: "#0F172A", padding: "22px 18px", display: "flex", flexDirection: "column", gap: "14px" }}>
+            <div className="a call" style={{ display: "flex", alignItems: "center", gap: "12px", padding: "12px 14px", borderRadius: "16px", background: "#0F172A", color: "#F8FAFC" }}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF8A8A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg>
+              <div style={{ display: "flex", flexDirection: "column" }}><span style={{ fontWeight: "600", fontSize: "14px" }}>"CBI officer" · on call</span><span style={{ fontSize: "12px", color: "#CBD5E1" }}>"Kisi ko mat batana"</span></div>
+            </div>
+            <div className="a sheet" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", padding: "26px 12px", borderRadius: "20px", background: "#ffffff", border: "1px solid #E2E8F0" }}>
+              <span style={{ fontSize: "13px", color: "#475569" }}>Paying to cbi.verify@okaxis</span>
+              <span style={{ font: "700 46px 'Space Grotesk', sans-serif" }}>₹85,000</span>
+              <span style={{ fontSize: "12px", color: "#475569" }}>New payee</span>
+            </div>
+            <div style={{ height: "40px" }}></div>
+            <div className="a verdict" style={{ display: "flex", flexDirection: "column", gap: "8px", padding: "20px", borderRadius: "20px", background: "#B91C1C", color: "#ffffff" }}>
+              <span style={{ font: "700 34px 'Space Grotesk', sans-serif" }}>Don't pay yet</span>
+              <span style={{ fontSize: "14px", lineHeight: "1.5" }}>FD tooti, naya payee, limit badhi, safety rule band.</span>
+              <span style={{ fontSize: "14px", fontWeight: "600" }}>Phone kaatiye. 1930 par call kijiye.</span>
             </div>
           </div>
+          <svg viewBox="0 0 420 60" aria-hidden="true" style={{ position: "absolute", left: "-40px", top: "268px", width: "calc(100% + 80px)", height: "60px", overflow: "visible", filter: "drop-shadow(0 0 10px #FF3B3B)" }}><path className="a draw" pathLength="1" d="M4 34 C 60 18, 100 46, 160 30 S 260 20, 310 34 S 380 40, 416 24" fill="none" stroke="#FF3B3B" strokeWidth="7" strokeLinecap="round"></path></svg>
+        </div>
+      </section>
+    </main>
 
-          {/* Animated SVG */}
-          <div className="lg:col-span-6 bg-white rounded-2xl border border-[#0F172A]/10 p-4 sm:p-5 shadow-xs space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#475569]">72-Hour Coercion Timeline</span>
-              <button
-                type="button"
-                onClick={() => setPaused((p) => !p)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#0F172A]/15 text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
-              >
-                {paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-                {paused ? "Resume" : "Pause"}
-              </button>
-            </div>
+    <ol style={{ listStyle: "none", margin: "0", padding: "0 0 48px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))", gap: "16px" }}>
+      <li className="a n1" style={{ borderTop: "3px solid #FF5A5A", paddingTop: "14px", display: "flex", flexDirection: "column", gap: "4px" }}><span style={{ fontSize: "13px", color: "#94A3B8" }}>48 ghante pehle</span><span style={{ fontWeight: "600", fontSize: "18px" }}>FD tooti</span></li>
+      <li className="a n2" style={{ borderTop: "3px solid #FF5A5A", paddingTop: "14px", display: "flex", flexDirection: "column", gap: "4px" }}><span style={{ fontSize: "13px", color: "#94A3B8" }}>24 ghante pehle</span><span style={{ fontWeight: "600", fontSize: "18px" }}>Naya payee juda</span></li>
+      <li className="a n3" style={{ borderTop: "3px solid #FF5A5A", paddingTop: "14px", display: "flex", flexDirection: "column", gap: "4px" }}><span style={{ fontSize: "13px", color: "#94A3B8" }}>12 ghante pehle</span><span style={{ fontWeight: "600", fontSize: "18px" }}>Limit badhi</span></li>
+      <li className="a n4" style={{ borderTop: "3px solid #FF5A5A", paddingTop: "14px", display: "flex", flexDirection: "column", gap: "4px" }}><span style={{ fontSize: "13px", color: "#94A3B8" }}>2 ghante pehle</span><span style={{ fontWeight: "600", fontSize: "18px" }}>Safety rule band</span></li>
+    </ol>
+  </div>
+</div>
 
-            <svg
-              viewBox="0 0 480 240"
-              className="w-full h-auto"
-              role="img"
-              aria-label="Simulated 72-hour coercion timeline stopping a payment at the red line"
-            >
-              {/* Timeline base */}
-              <line x1="36" y1="54" x2="444" y2="54" stroke="#CBD5E1" strokeWidth="2" />
-
-              {/* 4 Events */}
-              {EVENTS.map((label, idx) => {
-                const x = 56 + idx * 116;
-                const shown = idx < visibleEvents;
-                return (
-                  <g
-                    key={label}
-                    style={{
-                      opacity: shown ? 1 : 0.15,
-                      transition: "opacity 250ms ease",
-                    }}
-                  >
-                    <circle cx={x} cy={54} r={7} fill={shown ? "#1D4ED8" : "#94A3B8"} />
-                    <text
-                      x={x}
-                      y={34}
-                      textAnchor="middle"
-                      fontSize="10"
-                      fontWeight="600"
-                      fill="#0F172A"
-                    >
-                      {label}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {/* Payment path */}
-              <line x1="48" y1="150" x2="360" y2="150" stroke="#E2E8F0" strokeWidth="4" strokeLinecap="round" />
-
-              {/* Moving Rupee Payment */}
-              <g
-                transform={`translate(${48 + rupeeProgress * 200}, 150)`}
-                style={{ transition: "transform 80ms linear" }}
-              >
-                <circle cx="0" cy="0" r="18" fill={stopped ? "#B91C1C" : "#1D4ED8"} />
-                <text
-                  x="0"
-                  y="5"
-                  textAnchor="middle"
-                  fontSize="15"
-                  fontWeight="700"
-                  fill="#FFFFFF"
-                >
-                  ₹
-                </text>
-              </g>
-
-              {/* Red Lakshman Rekha Line */}
-              <line
-                x1="286"
-                y1="106"
-                x2="286"
-                y2={lineDrawn ? "194" : "106"}
-                stroke="#B91C1C"
-                strokeWidth="4"
-                strokeLinecap="round"
-                style={{ transition: "y2 250ms ease" }}
-              />
-
-              {/* Don't pay yet badge */}
-              <g style={{ opacity: stopped ? 1 : 0, transition: "opacity 250ms ease" }}>
-                <rect x="304" y="130" width="144" height="40" rx="8" fill="#B91C1C" />
-                <text
-                  x="376"
-                  y="155"
-                  textAnchor="middle"
-                  fontSize="13"
-                  fontWeight="700"
-                  fill="#FFFFFF"
-                >
-                  Don&apos;t pay yet
-                </text>
-              </g>
-            </svg>
-
-            <div className="text-xs text-[#475569] text-center">Simulated example</div>
-          </div>
-        </section>
-
-        {/* 4 Sections Below Hero */}
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* 1. Fake collect */}
-          <div className="bg-white rounded-xl border border-[#0F172A]/10 p-6 space-y-2">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#B91C1C]">
-              <ShieldAlert className="w-4 h-4" />
-              <span>1. Fake collect protection</span>
-            </div>
-            <p className="text-sm text-[#0F172A] font-semibold">
-              Approving will SEND money. You will not receive it.
-            </p>
-            <p className="text-xs text-[#475569]">
-              Collect requests from new payees are flagged clearly before you enter your PIN.
-            </p>
-          </div>
-
-          {/* 2. English and Hindi */}
-          <div className="bg-white rounded-xl border border-[#0F172A]/10 p-6 space-y-2">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#1D4ED8]">
-              <Languages className="w-4 h-4" />
-              <span>2. Same warning in English and Hindi</span>
-            </div>
-            <p className="text-xs text-[#0F172A]">
-              <strong>EN:</strong> Don&apos;t pay yet — Approving will SEND ₹5,000. You will not receive money.
-            </p>
-            <p className="text-xs text-[#0F172A]">
-              <strong>HI:</strong> अभी भुगतान न करें — मंज़ूरी देने पर ₹5,000 आपके खाते से जाएंगे। आपको पैसे नहीं मिलेंगे।
-            </p>
-          </div>
-
-          {/* 3. For banks and merchants */}
-          <div className="bg-white rounded-xl border border-[#0F172A]/10 p-6 space-y-2">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#1D4ED8]">
-              <Building2 className="w-4 h-4" />
-              <span>3. For banks and merchants</span>
-            </div>
-            <p className="text-xs text-[#475569]">
-              Integrate <code className="px-1 py-0.5 rounded bg-[#F1F5F9]">POST /v1/assess</code> to receive ALLOW, WARN, or HOLD decisions with plain-language reasons.
-            </p>
-            <Link
-              to="/checkout"
-              className="inline-block text-xs font-semibold text-[#1D4ED8] hover:underline pt-1"
-            >
-              Try Merchant Checkout (/checkout) →
-            </Link>
-          </div>
-
-          {/* 4. Limitations */}
-          <div className="bg-white rounded-xl border border-[#0F172A]/10 p-6 space-y-2">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#0F172A]">
-              <Info className="w-4 h-4 text-[#475569]" />
-              <span>4. Limitations</span>
-            </div>
-            <ul className="text-xs text-[#475569] list-disc pl-4 space-y-1">
-              <li>Sandbox prototype built for demonstration.</li>
-              <li>Uses synthetic data and a simulated bank feed.</li>
-              <li>Advises the user; cannot block real payments.</li>
-            </ul>
-          </div>
-        </section>
-      </main>
+<div style={{ maxWidth: "1160px", margin: "0 auto", padding: "0 24px" }}>
+  <section id="kaise" style={{ padding: "80px 0", display: "flex", flexDirection: "column", gap: "32px" }}>
+    <h2 style={{ margin: "0", font: "700 clamp(30px, 3.6vw, 44px)/1.15 'Space Grotesk', sans-serif" }}>Teen jagah rekha khinchti hai</h2>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: "20px" }}>
+      <article style={{ padding: "28px", borderRadius: "20px", background: "#ffffff", border: "1px solid #E2E8F0", display: "flex", flexDirection: "column", gap: "14px" }}><h3 style={{ margin: "0", font: "700 22px 'Space Grotesk', sans-serif" }}>Fake collect request</h3><p style={{ margin: "0", lineHeight: "1.6", color: "#334155" }}>"Refund" ke naam par aayi request asal mein paise maangti hai.</p><p style={{ margin: "0", padding: "14px", borderRadius: "12px", background: "#B91C1C", color: "#ffffff", fontWeight: "600" }}>Approve karoge to ₹5,000 jaayenge. Milenge nahi.</p></article>
+      <article style={{ padding: "28px", borderRadius: "20px", background: "#ffffff", border: "1px solid #E2E8F0", display: "flex", flexDirection: "column", gap: "14px" }}><h3 style={{ margin: "0", font: "700 22px 'Space Grotesk', sans-serif" }}>Suspicious message</h3><p style={{ margin: "0", lineHeight: "1.6", color: "#334155" }}>SMS ya WhatsApp paste karo. Phrase-based check dhamki wali lines pakadta hai.</p><p style={{ margin: "0", padding: "14px", borderRadius: "12px", background: "#F1F5F9" }}>"OTP batao nahi toh account block ho jayega"</p></article>
+      <article style={{ padding: "28px", borderRadius: "20px", background: "#ffffff", border: "1px solid #E2E8F0", display: "flex", flexDirection: "column", gap: "14px" }}><h3 style={{ margin: "0", font: "700 22px 'Space Grotesk', sans-serif" }}>Bank aur merchant</h3><p style={{ margin: "0", lineHeight: "1.6", color: "#334155" }}>Checkout se ek API call. Jawab: allow, warn ya hold, saath mein wajah.</p><p style={{ margin: "0", padding: "14px", borderRadius: "12px", background: "#0F172A", color: "#E2E8F0", fontFamily: "monospace" }}>POST /v1/assess → HOLD</p><Link to="/checkout" style={{ color: "#1D4ED8", fontWeight: 600 }}>Merchant checkout dekho</Link></article>
     </div>
+  </section>
+
+  <section id="warning" style={{ padding: "0 0 80px", display: "flex", flexDirection: "column", gap: "32px" }}>
+    <h2 style={{ margin: "0", font: "700 clamp(30px, 3.6vw, 44px)/1.15 'Space Grotesk', sans-serif" }}>Warning jo samajh aaye</h2>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: "20px" }}>
+      <div lang="en" style={{ padding: "28px", borderRadius: "20px", border: "2px solid #B91C1C", background: "#FEF2F2", display: "flex", flexDirection: "column", gap: "10px" }}><span style={{ font: "700 28px 'Space Grotesk', sans-serif", color: "#B91C1C" }}>Don't pay yet</span><span style={{ lineHeight: "1.6" }}>Someone on a call is telling you to pay. Hang up and call 1930.</span></div>
+      <div lang="hi" style={{ padding: "28px", borderRadius: "20px", border: "2px solid #B91C1C", background: "#FEF2F2", display: "flex", flexDirection: "column", gap: "10px" }}><span style={{ fontSize: "28px", fontWeight: "600", color: "#B91C1C" }}>अभी भुगतान न करें</span><span style={{ lineHeight: "1.7" }}>कोई कॉल पर आपसे पैसे भेजने को कह रहा है। फ़ोन काटें और 1930 पर कॉल करें।</span></div>
+    </div>
+  </section>
+
+  <footer style={{ padding: "28px 0 40px", borderTop: "1px solid #CBD5E1", fontSize: "14px", lineHeight: "1.7", color: "#475569" }}>Sandbox prototype · synthetic data · simulated bank feed · real payment block nahi karta.</footer>
+</div>
+</div>
+    </>
   );
 }
