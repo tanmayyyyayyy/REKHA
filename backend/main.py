@@ -87,6 +87,38 @@ user_assessments: dict[str, list[dict[str, Any]]] = {}
 user_settings: dict[str, dict[str, Any]] = {}
 simulated_bank_feed: dict[str, list[dict[str, Any]]] = {}
 check_owners: dict[str, str] = {}
+scam_reports: list[dict[str, Any]] = []
+
+
+class ScamReportPayload(BaseModel):
+    phone_number: str = ""
+    upi_id: str = ""
+    scam_type: str = "Digital Arrest / Impersonation Call"
+    notes: str = ""
+
+
+@app.post("/api/reports")
+def submit_scam_report(payload: ScamReportPayload) -> dict[str, Any]:
+    phone = payload.phone_number.strip()
+    upi = payload.upi_id.strip()
+    if not phone and not upi:
+        raise HTTPException(status_code=400, detail="Provide at least a phone number or UPI ID")
+    report_id = f"rpt_{uuid.uuid4().hex[:8]}"
+    record = {
+        "report_id": report_id,
+        "phone_number": phone,
+        "upi_id": upi,
+        "scam_type": payload.scam_type.strip() or "Other",
+        "notes": payload.notes.strip(),
+    }
+    scam_reports.append(record)
+    ledger.append("SCAM_REPORT", record)
+    return {"report_id": report_id, "status": "recorded"}
+
+
+@app.get("/api/reports")
+def list_scam_reports(user: AuthUser = Depends(require_role("admin", "bank_reviewer"))) -> list[dict[str, Any]]:
+    return list(reversed(scam_reports))
 guardian_links: dict[str, dict[str, Any]] = {}  # payer_uid -> {guardian_uid, status}
 bank_holds: dict[str, dict[str, Any]] = {}
 partner_records: dict[str, list[dict[str, Any]]] = {}

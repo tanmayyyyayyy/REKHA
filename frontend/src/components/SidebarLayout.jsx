@@ -10,6 +10,7 @@ import {
   Activity,
   PhoneCall,
   AlertOctagon,
+  Flag,
   X,
   Menu,
 } from "lucide-react";
@@ -29,6 +30,12 @@ const NAV = [
 export default function SidebarLayout({ title, subtitle, lang = "en", children }) {
   const [collapsed, setCollapsed] = useState(false);
   const [sosOpen, setSosOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportPhone, setReportPhone] = useState("");
+  const [reportUpi, setReportUpi] = useState("");
+  const [reportType, setReportType] = useState("Digital Arrest / Impersonation Call");
+  const [reportNotes, setReportNotes] = useState("");
+  const [reportStatus, setReportStatus] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [healthy, setHealthy] = useState(null);
 
@@ -141,6 +148,133 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
             <AlertOctagon className="w-4 h-4 shrink-0" />
             {!collapsed && <span>{lang === "hi" ? "आपातकालीन मदद (1930)" : "Emergency Help (1930)"}</span>}
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setReportStatus("");
+              setReportOpen(true);
+            }}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-[#B91C1C]/30 bg-white hover:bg-[#FEF2F2] text-[#B91C1C] text-xs font-semibold cursor-pointer"
+          >
+            <Flag className="w-4 h-4 shrink-0" />
+            {!collapsed && <span>{lang === "hi" ? "स्कैम रिपोर्ट करें" : "Report Scam"}</span>}
+          </button>
+
+          {reportOpen && (
+            <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setReportStatus("");
+                  try {
+                    const r = await fetch(`${API}/api/reports`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        phone_number: reportPhone,
+                        upi_id: reportUpi,
+                        scam_type: reportType,
+                        notes: reportNotes,
+                      }),
+                    });
+                    const d = await r.json().catch(() => ({}));
+                    if (!r.ok) {
+                      setReportStatus(d.detail || "Could not submit report.");
+                      return;
+                    }
+                    setReportStatus(
+                      lang === "hi"
+                        ? `रिपोर्ट दर्ज हो गई (${d.report_id})। आधिकारिक शिकायत के लिए 1930 / Chakshu पर भी रिपोर्ट करें।`
+                        : `Report saved (${d.report_id}). Please also report officially on 1930 / Chakshu (sancharsaathi.gov.in).`
+                    );
+                    setReportPhone("");
+                    setReportUpi("");
+                    setReportNotes("");
+                  } catch {
+                    setReportStatus("Network error while submitting report.");
+                  }
+                }}
+                className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-3.5 shadow-xl border border-[#B91C1C]/30"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-[#B91C1C] font-bold text-lg">
+                    <Flag className="w-5 h-5" />
+                    <span>{lang === "hi" ? "स्कैम नंबर / UPI ID रिपोर्ट करें" : "Report Scam Number / UPI ID"}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReportOpen(false)}
+                    className="p-1.5 rounded-lg hover:bg-[#F1F5F9] text-[#475569] cursor-pointer"
+                    aria-label="Close"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[#475569] mb-1">
+                      {lang === "hi" ? "स्कैमर का फ़ोन नंबर" : "Scammer Phone Number"}
+                    </label>
+                    <input
+                      value={reportPhone}
+                      onChange={(e) => setReportPhone(e.target.value)}
+                      placeholder="+91 98XXXXXX10"
+                      className="w-full px-3 py-2 rounded-lg border border-[#151A2D]/20 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#475569] mb-1">
+                      {lang === "hi" ? "स्कैमर की UPI ID" : "Scammer UPI ID"}
+                    </label>
+                    <input
+                      value={reportUpi}
+                      onChange={(e) => setReportUpi(e.target.value)}
+                      placeholder="scammer@upi"
+                      className="w-full px-3 py-2 rounded-lg border border-[#151A2D]/20 text-sm"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#475569] mb-1">
+                    {lang === "hi" ? "स्कैम का प्रकार" : "Scam Type"}
+                  </label>
+                  <select
+                    value={reportType}
+                    onChange={(e) => setReportType(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-[#151A2D]/20 text-sm bg-white"
+                  >
+                    <option>Digital Arrest / Impersonation Call</option>
+                    <option>Fake Collect Request</option>
+                    <option>KYC / OTP Scam</option>
+                    <option>Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#475569] mb-1">
+                    {lang === "hi" ? "विवरण (वैकल्पिक)" : "Details (optional)"}
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={reportNotes}
+                    onChange={(e) => setReportNotes(e.target.value)}
+                    placeholder={lang === "hi" ? "कॉल या संदेश के बारे में लिखें..." : "What did the caller or message ask?"}
+                    className="w-full px-3 py-2 rounded-lg border border-[#151A2D]/20 text-sm"
+                  />
+                </div>
+                {reportStatus && (
+                  <p className="text-xs font-medium text-[#0F172A] bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg p-2.5">
+                    {reportStatus}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-sm font-bold cursor-pointer"
+                >
+                  {lang === "hi" ? "रिपोर्ट सबमिट करें" : "Submit Scam Report"}
+                </button>
+              </form>
+            </div>
+          )}
 
           {sosOpen && (
             <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
