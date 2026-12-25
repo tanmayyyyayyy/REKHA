@@ -31,6 +31,7 @@ const CSS = `
 export default function PublicHome() {
   const [paused, setPaused] = useState(false);
   const [lang, setLang] = useState("en");
+  const [sosOpen, setSosOpen] = useState(false);
   const hi = lang === "hi";
   return (
     <>
@@ -55,7 +56,8 @@ export default function PublicHome() {
         <Link to="/intelligence" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "इंटेलिजेंस लैब" : "Intelligence Lab"}</Link>
         <Link to="/cases" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "जांच कतार" : "Investigation Queue"}</Link>
       </nav>
-      <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+      <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+        <button type="button" onClick={() => setSosOpen(true)} style={{ minHeight: "38px", padding: "0 14px", borderRadius: "999px", border: "none", background: "#B91C1C", color: "#FFFFFF", font: "700 13px Inter, sans-serif", cursor: "pointer" }}>{hi ? "आपातकालीन (1930)" : "Emergency (1930)"}</button>
         <button type="button" onClick={() => setLang((l) => (l === "en" ? "hi" : "en"))} style={{ minHeight: "38px", padding: "0 14px", borderRadius: "999px", border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F172A", font: "600 13px Inter, sans-serif", cursor: "pointer" }}>{hi ? "English" : "हिन्दी"}</button>
         <button type="button" onClick={() => setPaused((p) => !p)} style={{ minHeight: "38px", minWidth: "120px", borderRadius: "999px", border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F172A", font: "600 13px Inter, sans-serif", cursor: "pointer" }}>{paused ? (hi ? "चलाएं" : "Play") : (hi ? "रोकें" : "Pause motion")}</button>
       </div>
@@ -203,6 +205,28 @@ export default function PublicHome() {
     {hi ? "सैंडबॉक्स प्रोटोटाइप · सिंथेटिक डेटा · सिम्युलेटेड बैंक फ़ीड · वास्तविक भुगतान ब्लॉक नहीं करता।" : "Sandbox prototype · synthetic data · simulated bank feed · advises only, cannot block real payments."}
   </footer>
 </div>
+{sosOpen && (
+  <div style={{ position: "fixed", inset: 0, zIndex: 50, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: "16px" }} role="dialog" aria-modal="true">
+    <div style={{ background: "#FFFFFF", borderRadius: "16px", maxWidth: "480px", width: "100%", padding: "24px", border: "1px solid rgba(185,28,28,0.3)", display: "flex", flexDirection: "column", gap: "14px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <strong style={{ color: "#B91C1C", fontSize: "18px" }}>{hi ? "आपातकालीन साइबर फ्रॉड मदद" : "Emergency Cyber Fraud Help"}</strong>
+        <button type="button" onClick={() => setSosOpen(false)} style={{ border: "none", background: "#F1F5F9", borderRadius: "8px", padding: "6px 10px", cursor: "pointer", fontWeight: 600 }}>✕</button>
+      </div>
+      <p style={{ margin: 0, fontSize: "14px", color: "#0F172A" }}>
+        {hi ? "घबराएं नहीं। गोल्डन आवर में तुरंत कार्रवाई करने से पैसे फ्रीज़ होने की संभावना बढ़ जाती है।" : "Stay calm. Acting within the Golden Hour gives the best chance to freeze stolen funds."}
+      </p>
+      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+        <a href="tel:1930" style={{ flex: 1, textAlign: "center", padding: "10px 14px", borderRadius: "10px", background: "#B91C1C", color: "#FFFFFF", fontWeight: 700, textDecoration: "none", fontSize: "14px" }}>{hi ? "1930 पर कॉल करें" : "Call 1930 Now"}</a>
+        <a href="https://cybercrime.gov.in" target="_blank" rel="noreferrer" style={{ flex: 1, textAlign: "center", padding: "10px 14px", borderRadius: "10px", background: "#1D4ED8", color: "#FFFFFF", fontWeight: 600, textDecoration: "none", fontSize: "14px" }}>cybercrime.gov.in</a>
+      </div>
+      <ol style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "#334155", lineHeight: 1.6 }}>
+        <li>{hi ? "धमकी भरी कॉल पर हैं तो तुरंत फ़ोन काट दें। असली पुलिस/CBI पैसे नहीं मांगती।" : "If you are on a threat or Digital Arrest call, hang up immediately."}</li>
+        <li>{hi ? "अपने बैंक की हेल्पलाइन पर कॉल करके UPI/नेटबैंकिंग ब्लॉक कराएं।" : "Call your bank helpline to temporarily freeze UPI/netbanking."}</li>
+        <li>{hi ? "संदिग्ध कॉल/SMS की रिपोर्ट Chakshu (sancharsaathi.gov.in) पर करें।" : "Report scam numbers/SMS on Chakshu (sancharsaathi.gov.in)."}</li>
+      </ol>
+    </div>
+  </div>
+)}
 </div>
     </>
   );
