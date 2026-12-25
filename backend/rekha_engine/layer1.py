@@ -110,6 +110,7 @@ def assess_layer1(req: Layer1Request) -> Layer1Result:
     is_suspicious_collect = tx_type == "COLLECT_REQUEST" and (
         any(kw in note_lower for kw in SUSPICIOUS_COLLECT_KEYWORDS)
         or payee_lower in HIGH_RISK_UPI_IDS
+        or req.is_new_beneficiary
     )
     if is_suspicious_collect:
         base_score += 25

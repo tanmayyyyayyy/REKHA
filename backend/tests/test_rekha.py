@@ -712,8 +712,9 @@ def test_payment_check_collect_request_warns_money_leaves():
         "/api/checks",
         json={
             "transaction_type": "COLLECT_REQUEST",
-            "payee_upi_id": "refund.help@ybl",
+            "payee_upi_id": "unknown.shop@ybl",
             "amount": 5000,
+            "note": "",
             "is_new_beneficiary": True,
             "active_unknown_call": False,
             "told_keep_secret": False,
@@ -724,6 +725,7 @@ def test_payment_check_collect_request_warns_money_leaves():
     data = res.json()
     assert data["transaction_type"] == "COLLECT_REQUEST"
     assert data["dont_pay_yet"] is True
+    assert data["risk_level"] != "LOW"
     assert "SUSPICIOUS_COLLECT" in data["reason_codes"]
 
     # Coached 24h+ advance declaration with 4 coercion events (including tamper floor)

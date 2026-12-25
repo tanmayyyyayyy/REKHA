@@ -86,6 +86,7 @@ rekha_rules: dict[str, Any] = {
 user_assessments: dict[str, list[dict[str, Any]]] = {}
 user_settings: dict[str, dict[str, Any]] = {}
 simulated_bank_feed: dict[str, list[dict[str, Any]]] = {}
+check_owners: dict[str, str] = {}
 guardian_links: dict[str, dict[str, Any]] = {}  # payer_uid -> {guardian_uid, status}
 bank_holds: dict[str, dict[str, Any]] = {}
 partner_records: dict[str, list[dict[str, Any]]] = {}
@@ -841,6 +842,7 @@ def create_payment_check(
     )
     dont_pay_yet = (final_level != "LOW") or self_reported_yes
     check_id = f"chk_{uuid.uuid4().hex[:8]}"
+    check_owners[check_id] = uid
 
     with SessionLocal() as db:
         row = PaymentCheckRow(
@@ -861,7 +863,14 @@ def create_payment_check(
 
     ledger.append(
         "PAYMENT_CHECK",
-        {"check_id": check_id, "risk_score": res.risk_score, "dont_pay_yet": dont_pay_yet},
+        {
+            "check_id": check_id,
+            "risk_score": final_score,
+            "risk_level": final_level,
+            "dont_pay_yet": dont_pay_yet,
+            "reason_codes": l2_events,
+            "lang": getattr(payload, "lang", "en"),
+        },
     )
     code_map = {
         "SUSPICIOUS_COLLECT": "SUSPICIOUS_COLLECT",
@@ -901,6 +910,8 @@ def create_payment_check(
 def list_payment_checks(user: AuthUser = Depends(get_current_user)) -> list[dict[str, Any]]:
     with SessionLocal() as db:
         rows = db.query(PaymentCheckRow).order_by(PaymentCheckRow.id.desc()).limit(50).all()
+        if user.role not in ("admin", "bank_reviewer"):
+            rows = [r for r in rows if check_owners.get(r.check_id) == user.uid]
         return [
             {
                 "check_id": r.check_id,
