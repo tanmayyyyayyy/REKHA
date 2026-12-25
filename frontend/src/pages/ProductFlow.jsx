@@ -273,6 +273,7 @@ export function ProductHome() {
           active_unknown_call: onCall,
           told_keep_secret: keepSecret,
           asked_screen_share: screenShare,
+          lang,
         }),
       });
       const data = await r.json();

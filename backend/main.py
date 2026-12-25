@@ -102,6 +102,7 @@ class Layer1Payload(BaseModel):
     user_median_amount: float = 2500.0
     is_new_beneficiary: bool = True
     new_payee_tx_count_1h: int = 1
+    lang: str = "en"
     active_unknown_call: bool = False
     told_keep_secret: bool = False
     asked_screen_share: bool = False
@@ -367,7 +368,7 @@ def api_assess_layer2(payload: Layer2Payload) -> dict[str, Any]:
 
 @app.post("/api/assess/fused")
 def api_assess_fused(payload: FusedPayload) -> dict[str, Any]:
-    l1 = assess_layer1(Layer1Request(**payload.layer1.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events"})))
+    l1 = assess_layer1(Layer1Request(**payload.layer1.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events", "lang"})))
     events = [SequenceEvent(**e.model_dump()) for e in payload.layer2.events]
     l2 = assess_layer2(
         Layer2Request(
@@ -825,7 +826,7 @@ def create_payment_check(
             uid = get_current_user(authorization).uid
         except Exception:
             uid = "anon"
-    l1_data = payload.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events"})
+    l1_data = payload.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events", "lang"})
     res = assess_layer1(Layer1Request(**l1_data))
     final_score, final_level = res.risk_score, res.risk_level
     user_feed = simulated_bank_feed.get(uid, [])
@@ -861,17 +862,6 @@ def create_payment_check(
         db.commit()
         created_at_iso = row.created_at.isoformat() if row.created_at else None
 
-    ledger.append(
-        "PAYMENT_CHECK",
-        {
-            "check_id": check_id,
-            "risk_score": final_score,
-            "risk_level": final_level,
-            "dont_pay_yet": dont_pay_yet,
-            "reason_codes": l2_events,
-            "lang": getattr(payload, "lang", "en"),
-        },
-    )
     code_map = {
         "SUSPICIOUS_COLLECT": "SUSPICIOUS_COLLECT",
         "HIGH_RISK_BENEFICIARY": "WATCHLIST_PAYEE",
@@ -888,6 +878,24 @@ def create_payment_check(
     for ev in l2_events:
         if ev not in reason_codes:
             reason_codes.append(ev)
+    if payload.active_unknown_call and "ACTIVE_CALL" not in reason_codes:
+        reason_codes.append("ACTIVE_CALL")
+    if payload.told_keep_secret and "TOLD_KEEP_SECRET" not in reason_codes:
+        reason_codes.append("TOLD_KEEP_SECRET")
+    if payload.asked_screen_share and "ASKED_SCREEN_SHARE" not in reason_codes:
+        reason_codes.append("ASKED_SCREEN_SHARE")
+
+    ledger.append(
+        "PAYMENT_CHECK",
+        {
+            "check_id": check_id,
+            "risk_score": final_score,
+            "risk_level": final_level,
+            "dont_pay_yet": dont_pay_yet,
+            "reason_codes": reason_codes,
+            "lang": payload.lang,
+        },
+    )
 
     return {
         "check_id": check_id,

@@ -728,6 +728,34 @@ def test_payment_check_collect_request_warns_money_leaves():
     assert data["risk_level"] != "LOW"
     assert "SUSPICIOUS_COLLECT" in data["reason_codes"]
 
+
+def test_hindi_collect_request_logs_lang_and_reason_codes():
+    from fastapi.testclient import TestClient
+    import main
+
+    client = TestClient(main.app)
+    res = client.post(
+        "/api/checks",
+        json={
+            "transaction_type": "COLLECT_REQUEST",
+            "payee_upi_id": "unknown.shop@ybl",
+            "amount": 5000,
+            "note": "",
+            "is_new_beneficiary": True,
+            "active_unknown_call": False,
+            "told_keep_secret": False,
+            "asked_screen_share": False,
+            "lang": "hi",
+        },
+    )
+    assert res.status_code == 200
+    check_id = res.json()["check_id"]
+    entries = [e for e in main.ledger.entries() if e.get("payload", {}).get("check_id") == check_id]
+    assert len(entries) == 1
+    p = entries[0]["payload"]
+    assert p["lang"] == "hi"
+    assert "SUSPICIOUS_COLLECT" in p["reason_codes"]
+
     # Coached 24h+ advance declaration with 4 coercion events (including tamper floor)
     coached_decl = client.post(
         "/api/assess/fused",
