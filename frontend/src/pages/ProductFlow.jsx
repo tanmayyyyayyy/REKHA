@@ -397,15 +397,15 @@ export function ProductHome() {
                   )}
                 </div>
               ) : (
-                <div className={`p-5 rounded-xl border-2 space-y-4 ${result.dont_pay_yet ? "border-[#CF3A36] bg-[#CF3A36]/5" : "border-[#1B7A4E]/40 bg-[#1B7A4E]/5"}`}>
+                <div className={`p-5 rounded-xl border-2 space-y-4 ${result.dont_pay_yet ? "border-[#CF3A36] bg-[#CF3A36]/5" : "border-[#475569]/30 bg-[#F8FAFC]"}`}>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       {result.dont_pay_yet ? (
                         <ShieldAlert className="w-5 h-5 text-[#CF3A36]" />
                       ) : (
-                        <CheckCircle2 className="w-5 h-5 text-[#1B7A4E]" />
+                        <CheckCircle2 className="w-5 h-5 text-[#475569]" />
                       )}
-                      <span className={`text-lg font-bold ${result.dont_pay_yet ? "text-[#CF3A36]" : "text-[#1B7A4E]"}`}>
+                      <span className={`text-lg font-bold ${result.dont_pay_yet ? "text-[#CF3A36]" : "text-[#475569]"}`}>
                         {result.dont_pay_yet ? t.dontPay : t.lowRisk}
                       </span>
                     </div>
@@ -425,7 +425,7 @@ export function ProductHome() {
                     onClick={handleGoBack}
                     className="w-full py-3 rounded-xl bg-[#1D4ED8] hover:bg-[#1e40af] text-white text-sm font-semibold cursor-pointer"
                   >
-                    {t.dontPayGoBack}
+                    {result.dont_pay_yet ? t.dontPayGoBack : (lang === "hi" ? "वापस जाएं" : "Go back")}
                   </button>
                   <div className="flex gap-2">
                     <button

@@ -96,6 +96,18 @@ export default function DemoPage() {
               Demo 1: Fake Collect
             </button>
             <button
+              onClick={() => handleSelect("demo2_digital_arrest")}
+              className={`px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer ${
+                selected === "demo2_digital_arrest"
+                  ? "bg-[#1D4ED8] text-white"
+                  : "bg-[#F8FAFC] text-[#0F172A]"
+              }`}
+            >
+              Demo 2: Digital Arrest
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
               type="button"
               disabled={!isAdmin}
               onClick={async () => {
@@ -132,8 +144,8 @@ export default function DemoPage() {
               {bankFeedLoaded ? "72h Bank Feed: Loaded (Clear)" : "72h Bank Feed: Load Events"}
             </button>
             {!isAdmin && (
-              <span className="text-xs text-[#475569] self-center">
-                Sign in as admin to load demo events ({" "}
+              <span className="text-xs text-[#475569]">
+                Sign in as admin to load demo events (
                 <a href="/cases" className="text-[#1D4ED8] underline font-medium">
                   Sign in
                 </a>
@@ -141,20 +153,10 @@ export default function DemoPage() {
               </span>
             )}
             {bankFeedError && (
-              <span className="text-xs text-[#B91C1C] font-medium self-center">
+              <span className="text-xs text-[#B91C1C] font-medium">
                 {bankFeedError}
               </span>
             )}
-            <button
-              onClick={() => handleSelect("demo2_digital_arrest")}
-              className={`px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer ${
-                selected === "demo2_digital_arrest"
-                  ? "bg-[#1D4ED8] text-white"
-                  : "bg-[#F8FAFC] text-[#0F172A]"
-              }`}
-            >
-              Demo 2: Digital Arrest
-            </button>
           </div>
 
           <div className="flex items-center gap-2 text-xs font-medium">

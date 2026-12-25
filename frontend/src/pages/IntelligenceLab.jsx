@@ -245,7 +245,8 @@ export default function IntelligenceLab() {
         {/* Ablation Table + Scam Graph */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <section className="lg:col-span-8 bg-white p-5 rounded-xl border border-[#151A2D]/10">
-            <h2 className="text-base font-bold mb-3">Ablation study (1,000 timelines × 3 seeds)</h2>
+            <h2 className="text-base font-bold mb-1">Ablation study (1,000 timelines × 3 seeds)</h2>
+            <p className="text-xs text-[#475569] mb-3">Synthetic data, not real-world accuracy.</p>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-[#151A2D]/15">
