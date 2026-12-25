@@ -400,7 +400,7 @@ def test_phase8_end_to_end_journey():
     ).json()
     assert held["status"] == "UNDER_INVESTIGATION"
     # 9-11. Audit ledger records action, dashboard metrics update, audit verification succeeds
-    metrics = client.get("/api/dashboard/metrics").json()
+    metrics = client.get("/api/dashboard/metrics", headers={"Authorization": f"Bearer {g_tok}"}).json()
     assert metrics["total_flagged"] >= 1
     assert client.get("/api/audit/verify").json()["verified"] is True
     # 12-13. Guardian logs out & revoked token is rejected
@@ -625,6 +625,8 @@ def test_p0_security_requires_auth_and_role():
     assert client.post("/api/cases/c1/action", json={"action": "APPROVE", "reason": "ok"}).status_code == 401
     assert client.post("/api/rules", json={"new_payee_cooling_off_limit": 5000, "cooling_off_minutes": 10}).status_code == 401
     assert client.get("/api/ledger").status_code == 401
+    assert client.get("/api/checks").status_code == 401
+    assert client.get("/api/dashboard/metrics").status_code == 401
     assert client.post("/api/guardian/reply/chk_1", json={"reply": "DONT_PAY"}).status_code == 401
 
     # Wrong role -> 403

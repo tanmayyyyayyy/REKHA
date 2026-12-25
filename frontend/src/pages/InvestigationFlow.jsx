@@ -85,7 +85,7 @@ export default function InvestigationFlow() {
       const [cRes, lRes, mRes] = await Promise.all([
         fetch(`${API}/api/cases?status=${filter}&sort_by=${sortBy}`, { headers: authHeaders }),
         fetch(`${API}/api/ledger`, { headers: authHeaders }),
-        fetch(`${API}/api/dashboard/metrics`),
+        fetch(`${API}/api/dashboard/metrics`, { headers: authHeaders }),
       ]);
       if (cRes.status === 401 || lRes.status === 401) {
         setAuthMsg("Please sign in");

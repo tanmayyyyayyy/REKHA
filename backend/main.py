@@ -104,6 +104,7 @@ class Layer1Payload(BaseModel):
     told_keep_secret: bool = False
     asked_screen_share: bool = False
     screen_share_on: bool = False
+    sequence_events: list[SequenceEventPayload] = Field(default_factory=list)
 
 
 class SequenceEventPayload(BaseModel):
@@ -341,7 +342,7 @@ def update_rules(payload: RekhaRulesPayload, user: AuthUser = Depends(require_ro
 
 @app.post("/api/assess/layer1")
 def api_assess_layer1(payload: Layer1Payload) -> dict[str, Any]:
-    res = assess_layer1(Layer1Request(**payload.model_dump(exclude={"told_keep_secret", "asked_screen_share"})))
+    res = assess_layer1(Layer1Request(**payload.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events"})))
     data = asdict(res)
     ledger.append("LAYER1_ASSESSMENT", {"risk_score": data["risk_score"], "risk_level": data["risk_level"]})
     return data
@@ -364,7 +365,7 @@ def api_assess_layer2(payload: Layer2Payload) -> dict[str, Any]:
 
 @app.post("/api/assess/fused")
 def api_assess_fused(payload: FusedPayload) -> dict[str, Any]:
-    l1 = assess_layer1(Layer1Request(**payload.layer1.model_dump(exclude={"told_keep_secret", "asked_screen_share"})))
+    l1 = assess_layer1(Layer1Request(**payload.layer1.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events"})))
     events = [SequenceEvent(**e.model_dump()) for e in payload.layer2.events]
     l2 = assess_layer2(
         Layer2Request(
@@ -434,7 +435,7 @@ def api_audit_verify() -> dict[str, Any]:
 
 
 @app.get("/api/dashboard/metrics")
-def api_dashboard_metrics() -> dict[str, Any]:
+def api_dashboard_metrics(user: AuthUser = Depends(require_role("bank_reviewer", "guardian", "admin"))) -> dict[str, Any]:
     with SessionLocal() as db:
         rows = db.query(InvestigationCaseRow).all()
         return {
@@ -781,13 +782,17 @@ Base.metadata.create_all(bind=engine)
 
 @app.post("/api/checks")
 def create_payment_check(payload: Layer1Payload) -> dict[str, Any]:
-    """Run Layer 1 check before user pays in their UPI app and store in DB."""
-    l1_data = payload.model_dump(exclude={"told_keep_secret", "asked_screen_share"})
+    """Run Layer 1 + optional 72h Layer 2 check before user pays in their UPI app and store in DB."""
+    l1_data = payload.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events"})
     res = assess_layer1(Layer1Request(**l1_data))
+    final_score, final_level = res.risk_score, res.risk_level
+    if payload.sequence_events:
+        l2 = assess_layer2(Layer2Request(events=[SequenceEvent(**e.model_dump()) for e in payload.sequence_events]))
+        final_score, final_level, _ = fuse_layers(res.risk_score, l2.risk_score)
     self_reported_yes = any(
         [payload.active_unknown_call, payload.told_keep_secret, payload.asked_screen_share]
     )
-    dont_pay_yet = (res.risk_level != "LOW") or self_reported_yes
+    dont_pay_yet = (final_level != "LOW") or self_reported_yes
     check_id = f"chk_{uuid.uuid4().hex[:8]}"
 
     with SessionLocal() as db:
@@ -796,8 +801,8 @@ def create_payment_check(payload: Layer1Payload) -> dict[str, Any]:
             payee_upi_id=res.payee_upi_id,
             amount=int(res.amount),
             transaction_type=res.transaction_type,
-            risk_score=res.risk_score,
-            risk_level=res.risk_level,
+            risk_score=final_score,
+            risk_level=final_level,
             dont_pay_yet=1 if dont_pay_yet else 0,
             explanation=res.explanation,
             guardian_asked=0,
@@ -843,7 +848,7 @@ def create_payment_check(payload: Layer1Payload) -> dict[str, Any]:
 
 
 @app.get("/api/checks")
-def list_payment_checks() -> list[dict[str, Any]]:
+def list_payment_checks(user: AuthUser = Depends(get_current_user)) -> list[dict[str, Any]]:
     with SessionLocal() as db:
         rows = db.query(PaymentCheckRow).order_by(PaymentCheckRow.id.desc()).limit(50).all()
         return [
