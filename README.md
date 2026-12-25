@@ -11,11 +11,11 @@ REKHA is a real-time UPI & digital payment fraud defence prototype built for **c
 Most payment fraud tools only inspect the final transaction. Social-engineering scams like **Digital Arrest** unfold over days—coercing victims to break a fixed deposit, add a new beneficiary, raise their payment limit, and disable safety rules before making a transfer.
 
 REKHA separates **Risk Scoring**, **Contextual Sequence Rules**, and **Human-Controlled Intervention**:
-1. **Consumer Pre-Payment Check (`/`)**: Flags risky UPI IDs, fake collect requests, QR links, and active call/screen-share coercion in **English and हिन्दी** (with voice readout).
+1. **Consumer Pre-Payment Check (`/`)**: Checks `PAY` and `QR` (`upi://pay?...`) transactions for risky UPI IDs, high amounts, and active call/screen-share coercion in **English and हिन्दी** (with voice readout).
 2. **72-Hour Contextual Sequence Engine**: Detects `FD_LIQUIDATION + NEW_BENEFICIARY + LIMIT_INCREASE` within 72 hours and escalates to **Independent Verification / Bank Hold**, even if a coached victim answers "No" to all self-reported questions.
 3. **Merchant Checkout (`/checkout`)**: Partner integration calling `POST /v1/assess` with `X-API-Key` and `Idempotency-Key`, returning **ALLOW**, **WARN**, or **HOLD** with plain-language reasons.
 4. **Demo Centre (`/demo`)**: Interactive step-by-step simulations for **Fake Collect** and **Digital Arrest (Silent Guardian)**, plus an admin-gated 72-hour simulated bank feed.
-5. **Investigation Queue & SHA-256 Audit Ledger (`/cases`)**: Role-based workflow (`admin`, `guardian`, `investigator`) where decisions (`HOLD`, `APPROVE`, `REJECT`, `ESCALATE`) are recorded in a persistent, hash-chained audit ledger (`GET /api/audit/verify`).
+5. **Investigation Queue & SHA-256 Audit Ledger (`/cases`)**: Role-based workflow (`admin`, `guardian`, `bank_reviewer`) where decisions are recorded in a persistent, hash-chained audit ledger (`GET /api/audit/verify`). Only `admin` and `guardian` can `HOLD`, `APPROVE`, or `REJECT` cases; `bank_reviewer` can inspect, add notes, and `ESCALATE`.
 6. **Intelligence Lab (`/intelligence`)**: Risk evolution timeline, counterfactual explanations, synthetic ablation study, and a NetworkX scam relationship graph.
 
 ---
@@ -29,18 +29,20 @@ Consumer PWA / Merchant Checkout (/v1/assess)
 FastAPI Risk Engine (Layer 1: Payment + Layer 2: 72h Sequence)
         │
         ├──► Pre-Payment Warning (EN / HI + Voice)
-        ├──► Investigation Queue (RBAC: Admin / Guardian / Investigator)
+        ├──► Investigation Queue (RBAC: admin / guardian / bank_reviewer)
         └──► Persistent SQLite / PostgreSQL + SHA-256 Audit Ledger
 ```
 
-- **Backend**: Python 3.13, FastAPI, SQLAlchemy (SQLite local / PostgreSQL 16 in Docker), NetworkX, PyJWT/PBKDF2.
-- **Frontend**: React 19, Vite, Tailwind CSS, Lucide Icons, `html5-qrcode`.
+- **Backend**: Python 3.13, FastAPI, SQLAlchemy (SQLite local / PostgreSQL 16 in Docker), NetworkX, custom HMAC-signed tokens & PBKDF2 password hashing.
+- **Frontend**: React 18.3, Vite, Tailwind CSS, Lucide Icons, `html5-qrcode`.
 
 ---
 
 ## Quick Start
 
-### Option 1: Docker Compose (Recommended for Full Stack)
+### Option 1: Docker Compose (Local Demo Only)
+
+> **Security Warning:** `docker-compose.yml` sets `DEMO_MODE=true` with default demo passwords. **Do not host this configuration publicly.**
 
 ```bash
 docker compose up --build -d
@@ -68,6 +70,22 @@ npm run dev -- --port 5173
 
 ---
 
+## Demo Login & 2-Minute Demo Script
+
+Demo accounts are only active when `DEMO_MODE=true`:
+- **Admin**: `admin` / `admin123` (can load/clear the 72h bank feed and manage/hold/approve/reject cases)
+- **Guardian**: `guardian1` / `guard123` (can hold/approve/reject cases)
+- **Bank Reviewer**: `reviewer1` / `rev123` (can view, add notes, and escalate cases)
+
+**Suggested Demo Flow:**
+1. **Clean Payment (`/`)**: Enter `friend@okicici`, `₹500`, answer **No** to all 3 questions → `"No warning signs found."`
+2. **Load 72h Bank Feed (`/cases` → `/demo`)**: Sign in as `admin` / `admin123` on `/cases`, go to `/demo`, and click **72h Bank Feed: Load Events**.
+3. **Coerced Victim (`/`)**: Submit the exact same `₹500` payment with all 3 answers **No** → REKHA still shows **"Don't pay yet"** with all 4 bank-feed reasons (in English & हिन्दी).
+4. **Merchant Checkout (`/checkout`)**: Click **55-pt Slow-Prep Coercion (Hold)** → **Pay Now** → **HOLD** (`Payment held for bank review`) with plain-language reasons.
+5. **Audit Trail (`/cases`)**: Hold a case and verify `"Chain Verified"` in the SHA-256 Audit Ledger.
+
+---
+
 ## Testing & Verification
 
 ```bash
@@ -77,6 +95,15 @@ cd backend && python3 -m pytest -v
 # Frontend production build
 cd frontend && npm run build
 ```
+
+---
+
+## Documentation & Media
+
+- [Threat Model & Limitations](docs/THREATS.md)
+- [Bank & Partner Integration Guide](docs/BANK_INTEGRATION.md)
+- **Demo Video**: *(Add link after recording)*
+- **Screenshots**: *(Add English/Hindi warning and Merchant HOLD screenshots)*
 
 ---
 
