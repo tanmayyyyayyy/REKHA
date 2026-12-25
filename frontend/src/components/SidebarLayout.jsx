@@ -14,6 +14,7 @@ import RekhaLogo from "./RekhaLogo";
 const API = "http://localhost:8000";
 
 const NAV = [
+  { to: "/home", label: "Overview", hi: "मुख्य पृष्ठ", icon: ShieldCheck },
   { to: "/", label: "Payment Check", hi: "पेमेंट जांच", icon: ShieldCheck },
   { to: "/demo", label: "Demo Centre", hi: "डेमो केंद्र", icon: PlayCircle },
   { to: "/intelligence", label: "Intelligence Lab", hi: "इंटेलिजेंस लैब", icon: BrainCircuit },
