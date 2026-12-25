@@ -102,7 +102,7 @@ cd frontend && npm run build
 
 - [Threat Model & Limitations](docs/THREATS.md)
 - [Bank & Partner Integration Guide](docs/BANK_INTEGRATION.md)
-- **Demo Video**: *(Add link after recording)*
+- **Demo Video**: [REKHA_demo_final.mp4](docs/REKHA_demo_final.mp4) (narrated 1080p walkthrough with zoom & slow-motion)
 - **Screenshots**: *(Add English/Hindi warning and Merchant HOLD screenshots)*
 
 ---
