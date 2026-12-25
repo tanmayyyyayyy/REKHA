@@ -1,28 +1,90 @@
-# REKHA — Lakshman Rekha for your money
+# REKHA — Real-Time Payment Fraud Defence & Human Accountability
 
-> **Sandbox Notice:** REKHA is a prototype using synthetic data and a simulated bank. It does not connect to live UPI/NPCI rails and cannot block real payments.
+> **REKHA spots the preparation behind a scam, not just the last payment, and tells the user why in their language.**
 
-## What REKHA Does
-- **Layer 1 (Real-Time Payment Intelligence):** Parses `PAY`, `COLLECT_REQUEST`, and `QR` (`upi://pay`) intents, checks synthetic beneficiary/QR watchlists, unusual amount (`> 3x` median), and frequency (`3+` new-payee tx in 1h).
-- **Layer 2 (Multi-Day Sequence Engine):** Scores preparation events inside a `< 72h` window (`FD_LIQUIDATION`, `NEW_BENEFICIARY`, `LIMIT_INCREASE`, `SAFETY_RULE_DISABLED`, `SMALL_TRANSFERS`, `LARGE_FIRST_TRANSFER`), enforces the `TAMPER_FLOOR` (min `60` when both `LIMIT_INCREASE` and `SAFETY_RULE_DISABLED` occur), and applies the `0.4x` planned-payment discount only when declared `24h+` in advance and no tamper floor applies.
-- **Duty-of-Care Ledger:** Append-only SHA-256 hash-chained audit log (`GET /api/ledger/verify`).
-- **Partner API (`/v1/assess`):** Versioned API with per-partner API keys, idempotency keys, rate limiting, and HMAC-SHA256 signed webhooks.
+REKHA is a real-time UPI & digital payment fraud defence prototype built for **consumers, banks, wallets, and merchants**. It combines a pre-payment risk check, a 72-hour bank-side contextual sequence engine, a merchant checkout API (`/v1/assess`), a role-based investigation queue, and a tamper-evident SHA-256 audit ledger.
 
-## Routes
-- `/` — Mobile-first PWA (`390px` layout, camera QR scan, 3 coercion questions, WhatsApp family share, English/Hindi).
-- `/demo` — Full-screen judge walkthrough (Demo 1: Fake Collect `65 HIGH`, Demo 2: Digital Arrest `90 CRITICAL` with Silent Guardian).
-- `http://localhost:8000/docs` — Interactive OpenAPI documentation.
+---
 
-## Quick Start
-```bash
-# Backend
-cd backend && python3 -m uvicorn main:app --port 8000
+## Why REKHA?
 
-# Frontend
-cd frontend && npm run dev -- --port 5173
+Most payment fraud tools only inspect the final transaction. Social-engineering scams like **Digital Arrest** unfold over days—coercing victims to break a fixed deposit, add a new beneficiary, raise their payment limit, and disable safety rules before making a transfer.
+
+REKHA separates **Risk Scoring**, **Contextual Sequence Rules**, and **Human-Controlled Intervention**:
+1. **Consumer Pre-Payment Check (`/`)**: Flags risky UPI IDs, fake collect requests, QR links, and active call/screen-share coercion in **English and हिन्दी** (with voice readout).
+2. **72-Hour Contextual Sequence Engine**: Detects `FD_LIQUIDATION + NEW_BENEFICIARY + LIMIT_INCREASE` within 72 hours and escalates to **Independent Verification / Bank Hold**, even if a coached victim answers "No" to all self-reported questions.
+3. **Merchant Checkout (`/checkout`)**: Partner integration calling `POST /v1/assess` with `X-API-Key` and `Idempotency-Key`, returning **ALLOW**, **WARN**, or **HOLD** with plain-language reasons.
+4. **Demo Centre (`/demo`)**: Interactive step-by-step simulations for **Fake Collect** and **Digital Arrest (Silent Guardian)**, plus an admin-gated 72-hour simulated bank feed.
+5. **Investigation Queue & SHA-256 Audit Ledger (`/cases`)**: Role-based workflow (`admin`, `guardian`, `investigator`) where decisions (`HOLD`, `APPROVE`, `REJECT`, `ESCALATE`) are recorded in a persistent, hash-chained audit ledger (`GET /api/audit/verify`).
+6. **Intelligence Lab (`/intelligence`)**: Risk evolution timeline, counterfactual explanations, synthetic ablation study, and a NetworkX scam relationship graph.
+
+---
+
+## Architecture
+
+```text
+Consumer PWA / Merchant Checkout (/v1/assess)
+        │
+        ▼
+FastAPI Risk Engine (Layer 1: Payment + Layer 2: 72h Sequence)
+        │
+        ├──► Pre-Payment Warning (EN / HI + Voice)
+        ├──► Investigation Queue (RBAC: Admin / Guardian / Investigator)
+        └──► Persistent SQLite / PostgreSQL + SHA-256 Audit Ledger
 ```
 
-## Documentation
-- [Threat Model & Bypass Analysis](docs/THREATS.md)
-- [One-Page Bank Integration Guide](docs/BANK_INTEGRATION.md)
+- **Backend**: Python 3.13, FastAPI, SQLAlchemy (SQLite local / PostgreSQL 16 in Docker), NetworkX, PyJWT/PBKDF2.
+- **Frontend**: React 19, Vite, Tailwind CSS, Lucide Icons, `html5-qrcode`.
 
+---
+
+## Quick Start
+
+### Option 1: Docker Compose (Recommended for Full Stack)
+
+```bash
+docker compose up --build -d
+```
+
+- **Frontend**: `http://localhost:5173`
+- **Backend API Docs**: `http://localhost:8000/docs`
+- **Health Check**: `http://localhost:8000/api/health`
+
+### Option 2: Local Development
+
+**Backend:**
+```bash
+cd backend
+pip install -r requirements.txt
+DEMO_MODE=true python3 -m uvicorn main:app --host 0.0.0.0 --port 8000
+```
+
+**Frontend:**
+```bash
+cd frontend
+npm install
+npm run dev -- --port 5173
+```
+
+---
+
+## Testing & Verification
+
+```bash
+# Backend (35 tests: RBAC, 72h sequence, coached-victim, audit tampering, partner API)
+cd backend && python3 -m pytest -v
+
+# Frontend production build
+cd frontend && npm run build
+```
+
+---
+
+## Prototype Scope & Honest Limitations
+
+REKHA is a **hackathon / sandbox prototype**, not production banking infrastructure:
+- **Synthetic data**: Ablation metrics and demo scenarios use synthetic timelines, not real-world bank accuracy.
+- **Simulated bank feed**: A standalone PWA cannot observe FD liquidations or limit changes; in production, the bank's core system feeds `/v1/assess`.
+- **Advisory vs. blocking**: The consumer PWA advises the user (`Don't pay yet`); actual payment blocking requires bank/PSP integration.
+- **Static scam graph**: The NetworkX mule graph in Intelligence Lab is seeded with synthetic links for illustration.
+- **Message checker**: Uses phrase-based matching with Hinglish negation awareness, which can miss reworded scams.
