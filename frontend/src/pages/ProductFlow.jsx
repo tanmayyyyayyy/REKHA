@@ -594,13 +594,13 @@ export function ProductHome() {
             {msgResult && (
               <div
                 className={`p-3 rounded-lg border text-sm ${
-                  msgResult.is_scam_likely
+                  msgResult.flagged || msgResult.is_scam_likely
                     ? "border-[#B91C1C]/40 bg-[#B91C1C]/5 text-[#B91C1C]"
                     : "border-[#475569]/30 bg-[#F8FAFC] text-[#475569]"
                 }`}
               >
                 <div className="font-semibold">
-                  {msgResult.is_scam_likely
+                  {msgResult.flagged || msgResult.is_scam_likely
                     ? lang === "hi"
                       ? "चेतावनी: यह संदेश धोखाधड़ी जैसा लगता है।"
                       : "Warning: This message looks like a scam."
@@ -608,9 +608,9 @@ export function ProductHome() {
                     ? "कोई चेतावनी संकेत नहीं मिला (यह केवल शब्दों की जांच है)।"
                     : "No warning signs found (phrase-based check; may miss reworded scams)."}
                 </div>
-                {msgResult.matched_phrases?.length > 0 && (
+                {(msgResult.matched_phrases || msgResult.matches)?.length > 0 && (
                   <div className="text-xs mt-1">
-                    Matched: {msgResult.matched_phrases.join(", ")}
+                    Matched: {(msgResult.matched_phrases || msgResult.matches).join(", ")}
                   </div>
                 )}
               </div>
