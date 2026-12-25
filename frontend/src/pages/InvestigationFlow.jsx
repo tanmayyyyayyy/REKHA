@@ -46,8 +46,8 @@ export default function InvestigationFlow() {
   const [metrics, setMetrics] = useState({ total_flagged: 0, pending: 0, held_amount: 0, escalated: 0, resolved: 0 });
   const [loading, setLoading] = useState(true);
   const [token, setToken] = useState(() => localStorage.getItem("rekha_token") || "");
-  const [username, setUsername] = useState("guardian1");
-  const [password, setPassword] = useState("guard123");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [authMsg, setAuthMsg] = useState("");
 
   const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
@@ -177,6 +177,7 @@ export default function InvestigationFlow() {
             </button>
           </form>
         ) : (
+        <>
         <div className="flex justify-end gap-2">
           <button
             onClick={handleLogout}
@@ -191,7 +192,6 @@ export default function InvestigationFlow() {
             + Simulate Flagged Transaction
           </button>
         </div>
-        )}
 
         {/* 5 Live KPI Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -381,6 +381,8 @@ export default function InvestigationFlow() {
             })}
           </div>
         </section>
+        </>
+        )}
       </div>
     </SidebarLayout>
   );

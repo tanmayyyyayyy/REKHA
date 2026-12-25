@@ -153,7 +153,13 @@ export default function IntelligenceLab() {
           <div className="bg-white p-5 rounded-xl border border-[#151A2D]/15">
             <div className="text-xs text-[#151A2D]/60">Recommended action</div>
             <div className="text-lg font-semibold mt-2 text-[#CF3A36]">
-              {latest?.recommended_action || "ALLOW"}
+              {({
+                SIMULATED_BANK_HOLD_GUARDIAN_ALERT: "Bank hold and alert guardian",
+                STRONG_WARNING_GUARDIAN_NOTICE_BANK_REVIEW: "Strong warning and bank review",
+                INDEPENDENT_VERIFICATION: "Independent verification",
+                WARNING_EXTRA_VERIFICATION: "Warning and extra check",
+                ALLOW: "Allow",
+              }[latest?.recommended_action] || latest?.recommended_action || "Allow")}
             </div>
           </div>
           <div className="bg-white p-5 rounded-xl border border-[#151A2D]/15">
