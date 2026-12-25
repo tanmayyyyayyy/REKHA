@@ -210,6 +210,11 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
                     <X className="w-4 h-4" />
                   </button>
                 </div>
+                <p className="text-xs text-[#475569]">
+                  {lang === "hi"
+                    ? "फ़ोन नंबर, UPI ID, या दोनों डालें।"
+                    : "Enter a phone number, a UPI ID, or both."}
+                </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-[#475569] mb-1">
