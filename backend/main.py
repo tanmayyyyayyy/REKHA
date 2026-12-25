@@ -158,12 +158,16 @@ def health() -> dict[str, Any]:
 
 @app.post("/api/auth/sandbox-token")
 def issue_sandbox_token(payload: SandboxTokenRequest) -> dict[str, str]:
+    if not DEMO_MODE:
+        raise HTTPException(status_code=404, detail="Not found")
     token = create_sandbox_token(payload.uid, payload.role, payload.email)
     return {"access_token": token, "token_type": "bearer", "uid": payload.uid, "role": payload.role}
 
 
 def _seed_default_users() -> None:
     Base.metadata.create_all(bind=engine)
+    if not DEMO_MODE:
+        return
     defaults = [
         ("admin", "admin123", "admin"),
         ("guardian1", "guard123", "guardian"),
@@ -328,7 +332,7 @@ def get_rules() -> dict[str, Any]:
 
 
 @app.post("/api/rules")
-def update_rules(payload: RekhaRulesPayload) -> dict[str, Any]:
+def update_rules(payload: RekhaRulesPayload, user: AuthUser = Depends(require_role("admin"))) -> dict[str, Any]:
     rekha_rules["new_payee_cooling_off_limit"] = payload.new_payee_cooling_off_limit
     rekha_rules["cooling_off_minutes"] = payload.cooling_off_minutes
     ledger.append("REKHA_RULES_UPDATED", payload.model_dump())
@@ -407,7 +411,7 @@ def api_record_decision(payload: DecisionPayload) -> dict[str, Any]:
 
 
 @app.get("/api/ledger")
-def api_get_ledger() -> dict[str, Any]:
+def api_get_ledger(user: AuthUser = Depends(require_role("bank_reviewer", "guardian", "admin"))) -> dict[str, Any]:
     valid, message = ledger.verify_chain()
     return {
         "count": len(ledger.entries()),
@@ -616,7 +620,7 @@ def _case_to_dict(r: InvestigationCaseRow) -> dict[str, Any]:
 
 
 @app.post("/api/cases")
-def create_investigation_case(payload: CaseCreatePayload) -> dict[str, Any]:
+def create_investigation_case(payload: CaseCreatePayload, user: AuthUser = Depends(get_current_user)) -> dict[str, Any]:
     with SessionLocal() as db:
         if payload.tx_fingerprint:
             existing = db.query(InvestigationCaseRow).filter(
@@ -664,7 +668,11 @@ def create_investigation_case(payload: CaseCreatePayload) -> dict[str, Any]:
 
 
 @app.get("/api/cases")
-def list_investigation_cases(status: str | None = None, sort_by: str = "risk_score") -> list[dict[str, Any]]:
+def list_investigation_cases(
+    status: str | None = None,
+    sort_by: str = "risk_score",
+    user: AuthUser = Depends(require_role("bank_reviewer", "guardian", "admin")),
+) -> list[dict[str, Any]]:
     with SessionLocal() as db:
         q = db.query(InvestigationCaseRow)
         if status and status != "ALL":
@@ -682,13 +690,11 @@ def list_investigation_cases(status: str | None = None, sort_by: str = "risk_sco
 def act_on_case(
     case_id: str,
     payload: CaseActionPayload,
-    authorization: str | None = Header(default=None),
+    caller: AuthUser = Depends(require_role("bank_reviewer", "guardian", "admin")),
 ) -> dict[str, Any]:
     action = payload.action.upper()
-    if authorization and authorization.startswith("Bearer "):
-        caller = verify_token(authorization.removeprefix("Bearer ").strip())
-        if caller.role == "bank_reviewer" and action in ("APPROVE", "HOLD", "REJECT"):
-            raise HTTPException(status_code=403, detail="Investigator cannot approve, hold, or reject")
+    if caller.role == "bank_reviewer" and action in ("APPROVE", "HOLD", "REJECT"):
+        raise HTTPException(status_code=403, detail="Investigator cannot approve, hold, or reject")
     if action in ("APPROVE", "REJECT") and not payload.reason.strip():
         raise HTTPException(status_code=400, detail="Reason is required to approve or reject a high-risk case")
     status_map = {
@@ -875,7 +881,11 @@ class GuardianReplyPayload(BaseModel):
 
 
 @app.post("/api/guardian/reply/{check_id}")
-def guardian_reply(check_id: str, payload: GuardianReplyPayload) -> dict[str, Any]:
+def guardian_reply(
+    check_id: str,
+    payload: GuardianReplyPayload,
+    user: AuthUser = Depends(require_role("guardian", "admin")),
+) -> dict[str, Any]:
     with SessionLocal() as db:
         row = db.query(PaymentCheckRow).filter(PaymentCheckRow.check_id == check_id).first()
         if not row:

@@ -8,9 +8,9 @@ client = TestClient(app)
 
 
 def _token(uid: str, role: str) -> dict[str, str]:
-    r = client.post("/api/auth/sandbox-token", json={"uid": uid, "role": role})
-    assert r.status_code == 200
-    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+    from rekha_engine.auth import create_sandbox_token
+
+    return {"Authorization": f"Bearer {create_sandbox_token(uid, role)}"}
 
 
 def test_user_a_cannot_read_user_b_data():

@@ -295,20 +295,22 @@ def test_scam_intelligence_graph():
 def test_complete_investigation_flow():
     from fastapi.testclient import TestClient
     from main import app
+    from rekha_engine.auth import create_sandbox_token
 
     client = TestClient(app)
-    c = client.post("/api/cases", json={"amount": 25000, "payee_upi_id": "refund.support@okaxis"}).json()
+    g_h = {"Authorization": f"Bearer {create_sandbox_token('g_flow', 'guardian')}"}
+    c = client.post("/api/cases", json={"amount": 25000, "payee_upi_id": "refund.support@okaxis"}, headers=g_h).json()
     cid = c["case_id"]
     assert c["status"] == "PENDING"
 
     # Reject without reason -> 400
-    bad = client.post(f"/api/cases/{cid}/action", json={"action": "REJECT", "reason": ""})
+    bad = client.post(f"/api/cases/{cid}/action", json={"action": "REJECT", "reason": ""}, headers=g_h)
     assert bad.status_code == 400
 
     # Escalate then Reject with reason
-    esc = client.post(f"/api/cases/{cid}/action", json={"action": "ESCALATE", "reason": "Coercion suspected"}).json()
+    esc = client.post(f"/api/cases/{cid}/action", json={"action": "ESCALATE", "reason": "Coercion suspected"}, headers=g_h).json()
     assert esc["status"] == "ESCALATED"
-    rej = client.post(f"/api/cases/{cid}/action", json={"action": "REJECT", "reason": "Confirmed mule", "actor": "GUARDIAN"}).json()
+    rej = client.post(f"/api/cases/{cid}/action", json={"action": "REJECT", "reason": "Confirmed mule", "actor": "GUARDIAN"}, headers=g_h).json()
     assert rej["status"] == "RESOLVED"
     assert client.get("/api/ledger/verify").json()["verified"] is True
 
@@ -345,7 +347,7 @@ def test_phase5_auth_rbac_and_expired_token():
     assert client.get("/api/payer/assessments", headers={"Authorization": f"Bearer {expired}"}).status_code == 401
 
     # Investigator cannot approve a case
-    c = client.post("/api/cases", json={"amount": 25000, "payee_upi_id": "refund.support@okaxis"}).json()
+    c = client.post("/api/cases", json={"amount": 25000, "payee_upi_id": "refund.support@okaxis"}, headers={"Authorization": f"Bearer {inv}"}).json()
     assert client.post(
         f"/api/cases/{c['case_id']}/action",
         json={"action": "APPROVE", "reason": "Looks fine"},
@@ -376,10 +378,10 @@ def test_phase8_end_to_end_journey():
     inv_tok = client.post("/api/auth/login", json={"username": "investigator1", "password": "inv123"}).json()["access_token"]
     assert inv_tok
     # 4. Suspicious transaction is created
-    c = client.post("/api/cases", json={"amount": 25000, "payee_upi_id": "refund.support@okaxis"}).json()
+    c = client.post("/api/cases", json={"amount": 25000, "payee_upi_id": "refund.support@okaxis"}, headers={"Authorization": f"Bearer {inv_tok}"}).json()
     cid = c["case_id"]
     # 5. Case appears in investigation queue
-    q = client.get("/api/cases").json()
+    q = client.get("/api/cases", headers={"Authorization": f"Bearer {inv_tok}"}).json()
     assert any(item["case_id"] == cid for item in q)
     # 6. Guardian logs in
     g_tok = client.post("/api/auth/login", json={"username": gname, "password": "pw"}).json()["access_token"]
@@ -599,6 +601,30 @@ def test_unrelated_guardian_refused_and_cooling_off():
     # Intended guardian1 enters 24h COOLING_OFF (not immediately ACTIVE)
     acc = client.post("/api/guardian/accept/payer_g", headers={"Authorization": f"Bearer {g1_tok}"}).json()
     assert acc["status"] == "COOLING_OFF"
+
+
+def test_p0_security_requires_auth_and_role():
+    from fastapi.testclient import TestClient
+    from main import app
+    from rekha_engine.auth import create_sandbox_token
+
+    client = TestClient(app)
+    # Sandbox token disabled when DEMO_MODE=false
+    assert client.post("/api/auth/sandbox-token", json={"uid": "x", "role": "admin"}).status_code == 404
+
+    # Unauthenticated requests -> 401
+    assert client.post("/api/cases", json={"amount": 1000}).status_code == 401
+    assert client.get("/api/cases").status_code == 401
+    assert client.post("/api/cases/c1/action", json={"action": "APPROVE", "reason": "ok"}).status_code == 401
+    assert client.post("/api/rules", json={"new_payee_cooling_off_limit": 5000, "cooling_off_minutes": 10}).status_code == 401
+    assert client.get("/api/ledger").status_code == 401
+    assert client.post("/api/guardian/reply/chk_1", json={"reply": "DONT_PAY"}).status_code == 401
+
+    # Wrong role -> 403
+    payer_tok = create_sandbox_token("p1", "payer")
+    assert client.post("/api/rules", json={"new_payee_cooling_off_limit": 5000, "cooling_off_minutes": 10}, headers={"Authorization": f"Bearer {payer_tok}"}).status_code == 403
+    assert client.get("/api/cases", headers={"Authorization": f"Bearer {payer_tok}"}).status_code == 403
+    assert client.get("/api/ledger", headers={"Authorization": f"Bearer {payer_tok}"}).status_code == 403
 
     # Coached 24h+ advance declaration with 4 coercion events (including tamper floor)
     coached_decl = client.post(
