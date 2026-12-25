@@ -557,13 +557,18 @@ def test_hinglish_negation_awareness():
     # "mat" before kaato must NOT clear OTP batao
     assert client.post("/api/message-check", json={"text": "Phone mat kaato, OTP batao"}).json()["flagged"] is True
 
-    # Threats with "nahi toh", "na bheja to", "karo na" must still be flagged
+    # Threats with "nahi toh", "na bheja to", "karo na", "der mat karo" must still be flagged
     for threat in (
         "OTP batao nahi toh account block ho jayega.",
         "Abhi bhejo, na bheja to police case hoga.",
         "Screen share karo na, sir.",
+        "OTP batao, der mat karo",
+        "Share OTP now or your account will be blocked",
+        "Your KYC is suspended. Click the link",
     ):
         assert client.post("/api/message-check", json={"text": threat}).json()["flagged"] is True
+
+    assert client.post("/api/message-check", json={"text": "Never share your screen with anyone"}).json()["flagged"] is False
 
 
 def test_feedback_requires_analyst_role():

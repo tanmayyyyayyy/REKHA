@@ -514,6 +514,8 @@ SCAM_PHRASES = (
     "share your screen",
     "approve to receive",
     "kyc suspended",
+    "kyc is suspended",
+    "share otp",
     "customs parcel",
     "डिजिटल अरेस्ट",
     "स्क्रीन शेयर",
@@ -535,11 +537,14 @@ def check_scam_message(payload: MessageCheckPayload) -> dict[str, Any]:
     hits = []
     for phrase in SCAM_PHRASES:
         for m in re.finditer(re.escape(phrase), low):
+            before = low[max(0, m.start() - 15) : m.start()]
             after = low[m.end() : m.end() + 40]
-            if re.search(r"\b(nahi toh|warna)\b", after):
+            if re.search(r"\bnever\b", before):
+                continue
+            if re.search(r"\b(nahi toh|warna|der mat)\b", after):
                 hits.append(phrase)
                 break
-            if re.search(r"\b(mat|na bhejein|paise na bhejein|nahi maangta)\b", after):
+            if re.search(r"^\s*,?\s*mat\b|\bpaise na bhejein\b|\bnahi maangta\b", after):
                 continue
             hits.append(phrase)
             break
