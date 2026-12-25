@@ -41,8 +41,16 @@ const PRESETS = {
 const ACTION_LABELS = {
   ALLOW: "Allowed",
   WARN: "Proceed with caution",
+  WARNING_EXTRA_VERIFICATION: "Please verify before paying",
   INDEPENDENT_VERIFICATION: "Independent verification required",
   BANK_SIDE_HOLD_REVIEW: "Payment held for bank review",
+};
+
+const EVENT_COPY = {
+  FD_LIQUIDATION: "A fixed deposit was broken recently.",
+  NEW_BENEFICIARY: "A new payee was added recently.",
+  LIMIT_INCREASE: "The payment limit was increased recently.",
+  SAFETY_RULE_DISABLED: "A safety setting was turned off recently.",
 };
 
 export default function MerchantCheckout() {
@@ -146,7 +154,11 @@ export default function MerchantCheckout() {
             <label className="block text-xs font-medium text-[#475569] mb-1">Merchant / Payee UPI ID</label>
             <input
               value={payee}
-              onChange={(e) => setPayee(e.target.value)}
+              onChange={(e) => {
+                setPayee(e.target.value);
+                setResult(null);
+                setError("");
+              }}
               className="w-full px-3 py-2 rounded-lg border border-[#151A2D]/20 text-sm"
             />
           </div>
@@ -155,7 +167,11 @@ export default function MerchantCheckout() {
             <label className="block text-xs font-medium text-[#475569] mb-1">Amount (₹)</label>
             <input
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={(e) => {
+                setAmount(e.target.value);
+                setResult(null);
+                setError("");
+              }}
               className="w-full px-3 py-2 rounded-lg border border-[#151A2D]/20 text-sm"
             />
           </div>
@@ -213,9 +229,27 @@ export default function MerchantCheckout() {
                 </span>{" "}
                 · Risk Level: <span className="font-semibold">{result.risk_level}</span>
               </p>
-              {result.explanation && (
-                <p className="text-xs text-[#475569]">{result.explanation}</p>
-              )}
+              {(() => {
+                const reasons = [];
+                const l2Events = result.layer2?.triggered_events || [];
+                for (const ev of l2Events) {
+                  reasons.push(EVENT_COPY[ev] || ev);
+                }
+                const l1Reasons = result.layer1?.reasons || [];
+                for (const r of l1Reasons) {
+                  if (!reasons.includes(r)) reasons.push(r);
+                }
+                if (reasons.length === 0 && result.layer1?.explanation) {
+                  reasons.push(result.layer1.explanation);
+                }
+                return reasons.length > 0 ? (
+                  <ul className="space-y-1 text-sm text-[#0F172A]/85 list-disc pl-5">
+                    {reasons.map((line, i) => (
+                      <li key={i}>{line}</li>
+                    ))}
+                  </ul>
+                ) : null;
+              })()}
             </div>
           )}
         </div>
