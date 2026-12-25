@@ -30,6 +30,8 @@ const CSS = `
 
 export default function PublicHome() {
   const [paused, setPaused] = useState(false);
+  const [lang, setLang] = useState("en");
+  const hi = lang === "hi";
   return (
     <>
       <link rel="stylesheet" href={FONTS} />
@@ -39,17 +41,30 @@ export default function PublicHome() {
 <div style={{ background: "#070D1F", color: "#F8FAFC", backgroundImage: "linear-gradient(rgba(148,163,184,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.07) 1px, transparent 1px)", backgroundSize: "48px 48px" }}>
   <div style={{ maxWidth: "1160px", margin: "0 auto", padding: "0 24px" }}>
     <header style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "12px", padding: "24px 0" }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: "12px", flexWrap: "wrap" }}><span style={{ font: "700 26px 'Space Grotesk', sans-serif", letterSpacing: "0.04em" }}>REKHA</span><span style={{ fontSize: "13px", color: "#94A3B8" }}>Lakshman Rekha for your money</span></div>
-      <button type="button" onClick={() => setPaused((p) => !p)} style={{ minHeight: "44px", minWidth: "130px", borderRadius: "999px", border: "1px solid #334155", background: "#0F172A", color: "#F8FAFC", font: "600 13px Inter, sans-serif", cursor: "pointer" }}>{paused ? "Play" : "Pause motion"}</button>
+      <div style={{ display: "flex", alignItems: "baseline", gap: "12px", flexWrap: "wrap" }}><span style={{ font: "700 26px 'Space Grotesk', sans-serif", letterSpacing: "0.04em" }}>REKHA</span><span style={{ fontSize: "13px", color: "#94A3B8" }}>{hi ? "आपके पैसों के लिए लक्ष्मण रेखा" : "Lakshman Rekha for your money"}</span></div>
+      <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+        <button type="button" onClick={() => setLang((l) => (l === "en" ? "hi" : "en"))} style={{ minHeight: "44px", padding: "0 16px", borderRadius: "999px", border: "1px solid #334155", background: "#0F172A", color: "#F8FAFC", font: "600 13px Inter, sans-serif", cursor: "pointer" }}>{hi ? "English" : "हिन्दी"}</button>
+        <button type="button" onClick={() => setPaused((p) => !p)} style={{ minHeight: "44px", minWidth: "130px", borderRadius: "999px", border: "1px solid #334155", background: "#0F172A", color: "#F8FAFC", font: "600 13px Inter, sans-serif", cursor: "pointer" }}>{paused ? (hi ? "चलाएं" : "Play") : (hi ? "रोकें" : "Pause motion")}</button>
+      </div>
     </header>
 
     <main style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "48px", padding: "24px 0 32px" }}>
       <section style={{ flex: "1 1 320px", minWidth: "0", display: "flex", flexDirection: "column", gap: "24px" }}>
-        <h1 style={{ margin: "0", font: "700 clamp(44px, 6.4vw, 80px)/1.02 'Space Grotesk', sans-serif", letterSpacing: "-0.03em" }}>Paise jaane se <span style={{ color: "#FF5A5A" }}>pehle</span> ek rekha.</h1>
-        <p style={{ margin: "0", fontSize: "19px", lineHeight: "1.6", color: "#CBD5E1", maxWidth: "29em" }}>Scam aakhri payment se shuru nahi hota. REKHA pichhle 72 ghanton ke ishare jodta hai aur Hindi ya English mein batata hai ki rukna kyun hai.</p>
+        <h1 style={{ margin: "0", font: "700 clamp(44px, 6.4vw, 80px)/1.02 'Space Grotesk', sans-serif", letterSpacing: "-0.03em" }}>
+          {hi ? (
+            <>अंतिम भुगतान से <span style={{ color: "#FF5A5A" }}>पहले</span> एक रेखा।</>
+          ) : (
+            <>Draw the line <span style={{ color: "#FF5A5A" }}>before</span> the money leaves.</>
+          )}
+        </h1>
+        <p style={{ margin: "0", fontSize: "19px", lineHeight: "1.6", color: "#CBD5E1", maxWidth: "29em" }}>
+          {hi
+            ? "REKHA पिछले 72 घंटों के दबाव के संकेतों को जोड़ती है और हिंदी या अंग्रेज़ी में बताती है कि आपको क्यों रुकना चाहिए।"
+            : "REKHA connects coercion signals across 72 hours and explains in English or Hindi why you should stop."}
+        </p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
-          <Link to="/demo" style={{ padding: "15px 28px", borderRadius: "12px", background: "#2563EB", color: "#ffffff", fontWeight: "600", textDecoration: "none" }}>Demo dekho</Link>
-          <Link to="/" style={{ padding: "14px 28px", borderRadius: "12px", border: "1px solid #475569", color: "#F8FAFC", fontWeight: "600", textDecoration: "none" }}>Payment check karo</Link>
+          <Link to="/demo" style={{ padding: "15px 28px", borderRadius: "12px", background: "#2563EB", color: "#ffffff", fontWeight: "600", textDecoration: "none" }}>{hi ? "डेमो देखें" : "Watch Demo"}</Link>
+          <Link to="/" style={{ padding: "14px 28px", borderRadius: "12px", border: "1px solid #475569", color: "#F8FAFC", fontWeight: "600", textDecoration: "none" }}>{hi ? "पेमेंट जांचें" : "Check a Payment"}</Link>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", padding: "20px", borderRadius: "16px", border: "1px solid #1E293B", background: "#0C1530" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "12px" }}>
