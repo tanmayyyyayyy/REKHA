@@ -42,7 +42,7 @@ export default function PublicHome() {
   <div style={{ maxWidth: "1160px", margin: "0 auto", padding: "0 24px" }}>
     <header style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "16px", padding: "20px 0" }}>
       <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-        <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "#1D4ED8", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", font: "700 18px 'Space Grotesk', sans-serif" }}>R</div>
+        <img src="/rekha-logo.png" alt="REKHA" style={{ width: "36px", height: "36px", borderRadius: "10px", objectFit: "cover", background: "#FFFFFF", padding: "2px" }} />
         <div>
           <div style={{ font: "700 22px 'Space Grotesk', sans-serif", letterSpacing: "0.04em", lineHeight: 1.1 }}>REKHA</div>
           <div style={{ fontSize: "12px", color: "#94A3B8" }}>{hi ? "आपके पैसों के लिए लक्ष्मण रेखा" : "Lakshman Rekha for your money"}</div>
@@ -78,6 +78,20 @@ export default function PublicHome() {
         <div style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
           <Link to="/demo" style={{ padding: "15px 28px", borderRadius: "12px", background: "#2563EB", color: "#ffffff", fontWeight: "600", textDecoration: "none" }}>{hi ? "डेमो देखें" : "Watch Demo"}</Link>
           <Link to="/" style={{ padding: "14px 28px", borderRadius: "12px", border: "1px solid #475569", color: "#F8FAFC", fontWeight: "600", textDecoration: "none" }}>{hi ? "पेमेंट जांचें" : "Check a Payment"}</Link>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "10px" }}>
+          <Link to="/" style={{ padding: "10px 12px", borderRadius: "10px", background: "#0F172A", border: "1px solid #1E293B", color: "#E2E8F0", textDecoration: "none", fontSize: "12px" }}>
+            <div style={{ fontWeight: 700, color: "#60A5FA" }}>{hi ? "1. पेमेंट जांचें" : "1. Check Payment"}</div>
+            <div style={{ color: "#94A3B8", marginTop: "2px" }}>{hi ? "UPI / QR / कलेक्ट" : "UPI, QR or Collect"}</div>
+          </Link>
+          <Link to="/demo" style={{ padding: "10px 12px", borderRadius: "10px", background: "#0F172A", border: "1px solid #1E293B", color: "#E2E8F0", textDecoration: "none", fontSize: "12px" }}>
+            <div style={{ fontWeight: 700, color: "#60A5FA" }}>{hi ? "2. डेमो देखें" : "2. Watch Demo"}</div>
+            <div style={{ color: "#94A3B8", marginTop: "2px" }}>{hi ? "डिजिटल अरेस्ट रोकें" : "See scam stopped"}</div>
+          </Link>
+          <Link to="/checkout" style={{ padding: "10px 12px", borderRadius: "10px", background: "#0F172A", border: "1px solid #1E293B", color: "#E2E8F0", textDecoration: "none", fontSize: "12px" }}>
+            <div style={{ fontWeight: 700, color: "#60A5FA" }}>{hi ? "3. मर्चेंट चेकआउट" : "3. Merchant API"}</div>
+            <div style={{ color: "#94A3B8", marginTop: "2px" }}>{hi ? "Allow / Warn / Hold" : "Allow / Warn / Hold"}</div>
+          </Link>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", padding: "20px", borderRadius: "16px", border: "1px solid #1E293B", background: "#0C1530" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "12px" }}>
