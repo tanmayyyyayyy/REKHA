@@ -11,6 +11,7 @@ const PRESETS = {
     amount: 1200,
     is_new_beneficiary: false,
     active_unknown_call: false,
+    new_payee_tx_count_1h: 0,
     sequence_events: [],
   },
   warn: {
@@ -19,6 +20,7 @@ const PRESETS = {
     amount: 18000,
     is_new_beneficiary: true,
     active_unknown_call: true,
+    new_payee_tx_count_1h: 3,
     sequence_events: [],
   },
   hold: {
@@ -27,6 +29,7 @@ const PRESETS = {
     amount: 5000,
     is_new_beneficiary: true,
     active_unknown_call: false,
+    new_payee_tx_count_1h: 0,
     sequence_events: [
       { event_type: "FD_LIQUIDATION", hours_ago: 36 },
       { event_type: "NEW_BENEFICIARY", hours_ago: 24 },
@@ -35,11 +38,17 @@ const PRESETS = {
   },
 };
 
+const ACTION_LABELS = {
+  ALLOW: "Allowed",
+  WARN: "Proceed with caution",
+  INDEPENDENT_VERIFICATION: "Independent verification required",
+  BANK_SIDE_HOLD_REVIEW: "Payment held for bank review",
+};
+
 export default function MerchantCheckout() {
   const [preset, setPreset] = useState("allow");
   const [payee, setPayee] = useState(PRESETS.allow.payee_upi_id);
   const [amount, setAmount] = useState(String(PRESETS.allow.amount));
-  const [partnerKey, setPartnerKey] = useState("rekha_demo_partner_key");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
@@ -64,7 +73,7 @@ export default function MerchantCheckout() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-API-Key": partnerKey.trim() || "rekha_demo_partner_key",
+          "X-API-Key": "pk_sandbox_bank_alpha",
           "Idempotency-Key": `chk_${Date.now()}`,
         },
         body: JSON.stringify({
@@ -74,6 +83,7 @@ export default function MerchantCheckout() {
             amount: Number(amount) || 0,
             is_new_beneficiary: p.is_new_beneficiary,
             active_unknown_call: p.active_unknown_call,
+            new_payee_tx_count_1h: p.new_payee_tx_count_1h,
           },
           layer2: { events: p.sequence_events },
         }),
@@ -94,6 +104,8 @@ export default function MerchantCheckout() {
   const decision = !result
     ? null
     : result.recommended_action === "INDEPENDENT_VERIFICATION" ||
+      result.recommended_action === "BANK_SIDE_HOLD_REVIEW" ||
+      Boolean(result.hold_id) ||
       result.risk_level === "CRITICAL" ||
       result.risk_level === "HIGH"
     ? "HOLD"
@@ -139,24 +151,17 @@ export default function MerchantCheckout() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-[#475569] mb-1">Amount (₹)</label>
-              <input
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[#151A2D]/20 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[#475569] mb-1">Partner X-API-Key</label>
-              <input
-                value={partnerKey}
-                onChange={(e) => setPartnerKey(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[#151A2D]/20 text-sm"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-medium text-[#475569] mb-1">Amount (₹)</label>
+            <input
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-[#151A2D]/20 text-sm"
+            />
           </div>
+          <p className="text-xs text-[#475569]">
+            Simulation only: in production, the partner API key stays on the merchant&apos;s server.
+          </p>
 
           <button
             type="submit"
@@ -186,7 +191,7 @@ export default function MerchantCheckout() {
                   ? "border-[#B91C1C] bg-[#B91C1C]/5"
                   : decision === "WARN"
                   ? "border-[#E39F1F] bg-[#FEF3C7]/40"
-                  : "border-[#15803D] bg-[#15803D]/5"
+                  : "border-[#475569]/30 bg-[#F8FAFC]"
               }`}
             >
               <div className="flex items-center gap-2">
@@ -195,15 +200,18 @@ export default function MerchantCheckout() {
                 ) : decision === "WARN" ? (
                   <AlertTriangle className="w-5 h-5 text-[#92400E]" />
                 ) : (
-                  <ShieldCheck className="w-5 h-5 text-[#15803D]" />
+                  <ShieldCheck className="w-5 h-5 text-[#475569]" />
                 )}
                 <span className="text-lg font-bold text-[#0F172A]">
                   {decision} · Score {result.fused_score ?? result.risk_score ?? 0}/100
                 </span>
               </div>
               <p className="text-sm text-[#0F172A]/80">
-                Action: <span className="font-semibold">{result.recommended_action}</span> · Risk Level:{" "}
-                <span className="font-semibold">{result.risk_level}</span>
+                Action:{" "}
+                <span className="font-semibold">
+                  {ACTION_LABELS[result.recommended_action] || result.recommended_action}
+                </span>{" "}
+                · Risk Level: <span className="font-semibold">{result.risk_level}</span>
               </p>
               {result.explanation && (
                 <p className="text-xs text-[#475569]">{result.explanation}</p>
@@ -215,3 +223,4 @@ export default function MerchantCheckout() {
     </SidebarLayout>
   );
 }
+
