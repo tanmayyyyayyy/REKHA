@@ -40,11 +40,24 @@ export default function PublicHome() {
 
 <div style={{ background: "#070D1F", color: "#F8FAFC", backgroundImage: "linear-gradient(rgba(148,163,184,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.07) 1px, transparent 1px)", backgroundSize: "48px 48px" }}>
   <div style={{ maxWidth: "1160px", margin: "0 auto", padding: "0 24px" }}>
-    <header style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "12px", padding: "24px 0" }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: "12px", flexWrap: "wrap" }}><span style={{ font: "700 26px 'Space Grotesk', sans-serif", letterSpacing: "0.04em" }}>REKHA</span><span style={{ fontSize: "13px", color: "#94A3B8" }}>{hi ? "आपके पैसों के लिए लक्ष्मण रेखा" : "Lakshman Rekha for your money"}</span></div>
+    <header style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "16px", padding: "20px 0" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+        <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "#1D4ED8", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", font: "700 18px 'Space Grotesk', sans-serif" }}>R</div>
+        <div>
+          <div style={{ font: "700 22px 'Space Grotesk', sans-serif", letterSpacing: "0.04em", lineHeight: 1.1 }}>REKHA</div>
+          <div style={{ fontSize: "12px", color: "#94A3B8" }}>{hi ? "आपके पैसों के लिए लक्ष्मण रेखा" : "Lakshman Rekha for your money"}</div>
+        </div>
+      </div>
+      <nav style={{ display: "flex", flexWrap: "wrap", gap: "18px", alignItems: "center", fontSize: "13px", fontWeight: 500 }}>
+        <Link to="/" style={{ color: "#E2E8F0", textDecoration: "none" }}>{hi ? "पेमेंट जांच" : "Payment Check"}</Link>
+        <Link to="/demo" style={{ color: "#E2E8F0", textDecoration: "none" }}>{hi ? "डेमो केंद्र" : "Demo Centre"}</Link>
+        <Link to="/checkout" style={{ color: "#E2E8F0", textDecoration: "none" }}>{hi ? "मर्चेंट चेकआउट" : "Merchant Checkout"}</Link>
+        <Link to="/intelligence" style={{ color: "#E2E8F0", textDecoration: "none" }}>{hi ? "इंटेलिजेंस लैब" : "Intelligence Lab"}</Link>
+        <Link to="/cases" style={{ color: "#E2E8F0", textDecoration: "none" }}>{hi ? "जांच कतार" : "Investigation Queue"}</Link>
+      </nav>
       <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-        <button type="button" onClick={() => setLang((l) => (l === "en" ? "hi" : "en"))} style={{ minHeight: "44px", padding: "0 16px", borderRadius: "999px", border: "1px solid #334155", background: "#0F172A", color: "#F8FAFC", font: "600 13px Inter, sans-serif", cursor: "pointer" }}>{hi ? "English" : "हिन्दी"}</button>
-        <button type="button" onClick={() => setPaused((p) => !p)} style={{ minHeight: "44px", minWidth: "130px", borderRadius: "999px", border: "1px solid #334155", background: "#0F172A", color: "#F8FAFC", font: "600 13px Inter, sans-serif", cursor: "pointer" }}>{paused ? (hi ? "चलाएं" : "Play") : (hi ? "रोकें" : "Pause motion")}</button>
+        <button type="button" onClick={() => setLang((l) => (l === "en" ? "hi" : "en"))} style={{ minHeight: "38px", padding: "0 14px", borderRadius: "999px", border: "1px solid #334155", background: "#0F172A", color: "#F8FAFC", font: "600 13px Inter, sans-serif", cursor: "pointer" }}>{hi ? "English" : "हिन्दी"}</button>
+        <button type="button" onClick={() => setPaused((p) => !p)} style={{ minHeight: "38px", minWidth: "120px", borderRadius: "999px", border: "1px solid #334155", background: "#0F172A", color: "#F8FAFC", font: "600 13px Inter, sans-serif", cursor: "pointer" }}>{paused ? (hi ? "चलाएं" : "Play") : (hi ? "रोकें" : "Pause motion")}</button>
       </div>
     </header>
 
