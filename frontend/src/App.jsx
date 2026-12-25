@@ -5,12 +5,14 @@ import { GuardianPage } from "./pages/OpsPages";
 import IntelligenceLab from "./pages/IntelligenceLab";
 import InvestigationFlow from "./pages/InvestigationFlow";
 import MerchantCheckout from "./pages/MerchantCheckout";
+import PublicHome from "./pages/PublicHome";
 
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<ProductHome />} />
+        <Route path="/home" element={<PublicHome />} />
         <Route path="/guardian" element={<GuardianPage />} />
         <Route path="/demo" element={<DemoPage />} />
         <Route path="/intelligence" element={<IntelligenceLab />} />
