@@ -171,6 +171,10 @@ export function ProductHome() {
   const [reminder, setReminder] = useState("");
   const [qrError, setQrError] = useState("");
   const [txType, setTxType] = useState("PAY");
+  const [msgText, setMsgText] = useState("");
+  const [msgResult, setMsgResult] = useState(null);
+  const [msgLoading, setMsgLoading] = useState(false);
+  const [showAlreadyPaid, setShowAlreadyPaid] = useState(false);
   const qrRef = useRef(null);
   const t = COPY[lang];
   const token = typeof window !== "undefined" ? localStorage.getItem("rekha_token") : null;
@@ -271,7 +275,8 @@ export function ProductHome() {
           asked_screen_share: screenShare,
         }),
       });
-      setResult(await r.json());
+      const data = await r.json();
+      setResult({ ...data, lang });
       loadHistory();
     } finally {
       setLoading(false);
@@ -542,6 +547,121 @@ export function ProductHome() {
               )}
             </section>
           </div>
+        </div>
+
+        {/* Scam Message Checker + I Already Paid Help */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <section className="lg:col-span-6 bg-white rounded-xl border border-[#151A2D]/10 p-6 shadow-xs space-y-3">
+            <h2 className="text-base font-semibold">
+              {lang === "hi" ? "संदिग्ध संदेश जांचें" : "Check a suspicious message"}
+            </h2>
+            <textarea
+              rows={3}
+              value={msgText}
+              onChange={(e) => {
+                setMsgText(e.target.value);
+                setMsgResult(null);
+              }}
+              placeholder={
+                lang === "hi"
+                  ? "SMS / WhatsApp संदेश यहाँ पेस्ट करें..."
+                  : "Paste an SMS or WhatsApp message here..."
+              }
+              className="w-full px-3 py-2 rounded-lg border border-[#151A2D]/20 text-sm"
+            />
+            <button
+              type="button"
+              disabled={msgLoading || !msgText.trim()}
+              onClick={async () => {
+                setMsgLoading(true);
+                try {
+                  const r = await fetch(`${API}/api/messages/check`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ text: msgText }),
+                  });
+                  setMsgResult(await r.json());
+                } finally {
+                  setMsgLoading(false);
+                }
+              }}
+              className="px-4 py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1e40af] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {msgLoading
+                ? lang === "hi" ? "जांच हो रही है..." : "Checking..."
+                : lang === "hi" ? "संदेश जांचें" : "Check message"}
+            </button>
+            {msgResult && (
+              <div
+                className={`p-3 rounded-lg border text-sm ${
+                  msgResult.is_scam_likely
+                    ? "border-[#B91C1C]/40 bg-[#B91C1C]/5 text-[#B91C1C]"
+                    : "border-[#475569]/30 bg-[#F8FAFC] text-[#475569]"
+                }`}
+              >
+                <div className="font-semibold">
+                  {msgResult.is_scam_likely
+                    ? lang === "hi"
+                      ? "चेतावनी: यह संदेश धोखाधड़ी जैसा लगता है।"
+                      : "Warning: This message looks like a scam."
+                    : lang === "hi"
+                    ? "कोई चेतावनी संकेत नहीं मिला (यह केवल शब्दों की जांच है)।"
+                    : "No warning signs found (phrase-based check; may miss reworded scams)."}
+                </div>
+                {msgResult.matched_phrases?.length > 0 && (
+                  <div className="text-xs mt-1">
+                    Matched: {msgResult.matched_phrases.join(", ")}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
+          <section className="lg:col-span-6 bg-white rounded-xl border border-[#151A2D]/10 p-6 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold">
+                {lang === "hi" ? "मैंने भुगतान कर दिया है — अब क्या करें?" : "I already paid — What to do now"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowAlreadyPaid((v) => !v)}
+                className="px-3 py-1.5 rounded-lg border border-[#B91C1C]/30 text-[#B91C1C] text-xs font-semibold cursor-pointer hover:bg-[#B91C1C]/5"
+              >
+                {showAlreadyPaid
+                  ? lang === "hi" ? "छुपाएं" : "Hide"
+                  : lang === "hi" ? "मदद देखें" : "Get help"}
+              </button>
+            </div>
+            <p className="text-xs text-[#475569]">
+              {lang === "hi"
+                ? "यदि आपने पहले ही पैसे भेज दिए हैं, तो तुरंत ये कदम उठाएं:"
+                : "If you already sent money to a suspected scammer, act immediately:"}
+            </p>
+            {showAlreadyPaid && (
+              <ol className="list-decimal pl-5 space-y-1.5 text-sm text-[#0F172A]">
+                <li>
+                  {lang === "hi"
+                    ? "तुरंत राष्ट्रीय साइबर क्राइम हेल्पलाइन 1930 पर कॉल करें।"
+                    : "Call 1930 (National Cybercrime Helpline) immediately."}
+                </li>
+                <li>
+                  {lang === "hi"
+                    ? "24 घंटे के भीतर cybercrime.gov.in पर शिकायत दर्ज करें।"
+                    : "Report at cybercrime.gov.in within 24 hours."}
+                </li>
+                <li>
+                  {lang === "hi"
+                    ? "अपने बैंक के फ्रॉड डेस्क से संपर्क कर खाता/लाभार्थी फ्रीज़ कराएं।"
+                    : "Contact your bank's fraud desk to freeze the beneficiary."}
+                </li>
+                <li>
+                  {lang === "hi"
+                    ? "UPI ट्रांज़ैक्शन ID, स्क्रीनशॉट और कॉलर नंबर सुरक्षित रखें।"
+                    : "Save the UPI transaction ID, screenshots, and caller number."}
+                </li>
+              </ol>
+            )}
+          </section>
         </div>
       </div>
     </SidebarLayout>
