@@ -193,7 +193,11 @@ export function ProductHome() {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
     return () => {
-      if (qrRef.current) qrRef.current.stop().catch(() => {});
+      try {
+        qrRef.current?.stop?.()?.catch?.(() => {});
+      } catch {
+        // Scanner was not running
+      }
     };
   }, []);
 
