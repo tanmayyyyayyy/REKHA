@@ -169,6 +169,7 @@ export function ProductHome() {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(false);
   const [reminder, setReminder] = useState("");
+  const [qrError, setQrError] = useState("");
   const qrRef = useRef(null);
   const t = COPY[lang];
   const token = typeof window !== "undefined" ? localStorage.getItem("rekha_token") : null;
@@ -202,8 +203,13 @@ export function ProductHome() {
   }, []);
 
   const toggleScanner = async () => {
+    setQrError("");
     if (scanning && qrRef.current) {
-      await qrRef.current.stop().catch(() => {});
+      try {
+        await qrRef.current.stop();
+      } catch {
+        // ignore if already stopped
+      }
       setScanning(false);
       return;
     }
@@ -212,17 +218,27 @@ export function ProductHome() {
       try {
         const scanner = new Html5Qrcode("qr-reader");
         qrRef.current = scanner;
-        await scanner.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: 220 },
-          async (decodedText) => {
-            setUpiInput(decodedText);
-            await scanner.stop().catch(() => {});
-            setScanning(false);
+        const onScan = async (decodedText) => {
+          setUpiInput(decodedText);
+          try {
+            await scanner.stop();
+          } catch {
+            // ignore
           }
-        );
-      } catch {
+          setScanning(false);
+        };
+        try {
+          await scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: 220 }, onScan);
+        } catch {
+          const cams = await Html5Qrcode.getCameras();
+          if (!cams || cams.length === 0) {
+            throw new Error("No camera found on this device.");
+          }
+          await scanner.start(cams[0].id, { fps: 10, qrbox: 220 }, onScan);
+        }
+      } catch (err) {
         setScanning(false);
+        setQrError(err?.message || "Camera access denied or unavailable.");
       }
     }, 100);
   };
@@ -332,6 +348,7 @@ export function ProductHome() {
             {scanning && (
               <div id="qr-reader" className="w-full rounded-lg overflow-hidden border border-[#151A2D]/20" />
             )}
+            {qrError && <p className="text-xs text-[#B91C1C] mt-1">{qrError}</p>}
 
             <form onSubmit={handleCheck} className="space-y-4">
               <label className="block text-sm">
