@@ -86,6 +86,7 @@ const REASON_COPY = {
     NEW_BENEFICIARY: "A new payee was added recently.",
     LIMIT_INCREASE: "Your payment limit was increased recently.",
     SAFETY_RULE_DISABLED: "A safety setting was turned off recently.",
+    COMMUNITY_FLAGGED: "This UPI ID was reported as a scam by users in this sandbox.",
   },
   hi: {
     SUSPICIOUS_COLLECT: "यह पैसे भेजने का अनुरोध है, पैसे मिलने का नहीं।",
@@ -98,6 +99,7 @@ const REASON_COPY = {
     NEW_BENEFICIARY: "हाल ही में एक नया प्राप्तकर्ता जोड़ा गया है।",
     LIMIT_INCREASE: "हाल ही में आपकी भुगतान सीमा बढ़ाई गई है।",
     SAFETY_RULE_DISABLED: "हाल ही में एक सुरक्षा नियम बंद किया गया है।",
+    COMMUNITY_FLAGGED: "इस UPI ID को इस सैंडबॉक्स में उपयोगकर्ताओं द्वारा स्कैम के रूप में रिपोर्ट किया गया है।",
   },
 };
 

@@ -898,6 +898,17 @@ def create_payment_check(
         [payload.active_unknown_call, payload.told_keep_secret, payload.asked_screen_share]
     )
     dont_pay_yet = (final_level != "LOW") or self_reported_yes
+    current_upi_lower = (res.payee_upi_id or "").strip().lower()
+    report_count = (
+        sum(1 for r in scam_reports if (r.get("upi_id") or "").strip().lower() == current_upi_lower)
+        if current_upi_lower
+        else 0
+    )
+    if report_count >= 2:
+        dont_pay_yet = True
+        if final_level in ("LOW", "MEDIUM"):
+            final_level = "HIGH"
+            final_score = max(final_score, 65)
     check_id = f"chk_{uuid.uuid4().hex[:8]}"
     check_owners[check_id] = uid
 
@@ -944,6 +955,8 @@ def create_payment_check(
         reason_codes.append("TOLD_KEEP_SECRET")
     if payload.asked_screen_share and "ASKED_SCREEN_SHARE" not in reason_codes:
         reason_codes.append("ASKED_SCREEN_SHARE")
+    if report_count >= 2 and "COMMUNITY_FLAGGED" not in reason_codes:
+        reason_codes.append("COMMUNITY_FLAGGED")
 
     ledger.append(
         "PAYMENT_CHECK",
@@ -966,8 +979,8 @@ def create_payment_check(
         "payee_upi_id": res.payee_upi_id,
         "amount": res.amount,
         "transaction_type": res.transaction_type,
-        "risk_score": res.risk_score,
-        "risk_level": res.risk_level,
+        "risk_score": final_score,
+        "risk_level": final_level,
         "dont_pay_yet": dont_pay_yet,
         "risk_factors": res.risk_factors,
         "reason_codes": reason_codes,

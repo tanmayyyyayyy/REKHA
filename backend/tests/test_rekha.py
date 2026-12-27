@@ -824,6 +824,32 @@ def test_per_user_payee_history_updates_median_and_known_payee():
     assert r3["user_median_amount"] == 1000.0
     assert "HIGH_AMOUNT" in r3["reason_codes"]
 
+
+def test_community_flagged_upi_after_two_reports():
+    from fastapi.testclient import TestClient
+    from main import app
+
+    client = TestClient(app)
+    upi = "community.scam@ybl"
+    assert client.post("/api/reports", json={"upi_id": upi, "scam_type": "Other"}).status_code == 200
+    assert client.post("/api/reports", json={"upi_id": upi, "scam_type": "Fake Collect Request"}).status_code == 200
+
+    res = client.post(
+        "/api/checks",
+        json={
+            "transaction_type": "PAY",
+            "payee_upi_id": upi,
+            "amount": 500,
+            "is_new_beneficiary": False,
+            "active_unknown_call": False,
+            "told_keep_secret": False,
+            "asked_screen_share": False,
+        },
+    ).json()
+    assert res["dont_pay_yet"] is True
+    assert res["risk_level"] in ("HIGH", "CRITICAL")
+    assert "COMMUNITY_FLAGGED" in res["reason_codes"]
+
     # Coached 24h+ advance declaration with 4 coercion events (including tamper floor)
     coached_decl = client.post(
         "/api/assess/fused",
