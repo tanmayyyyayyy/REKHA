@@ -91,7 +91,7 @@ Demo accounts are only active when `DEMO_MODE=true`:
 ## Testing & Verification
 
 ```bash
-# Backend (38 tests: RBAC, 72h sequence, coached-victim, collect requests, audit tampering, partner API)
+# Backend (40 tests: RBAC, 72h sequence, coached-victim, collect requests, payee history, community-flagged UPI, audit tampering, partner API)
 cd backend && python3 -m pytest -v
 
 # Frontend production build
@@ -104,7 +104,7 @@ cd frontend && npm run build
 
 - [Threat Model & Limitations](docs/THREATS.md)
 - [Bank & Partner Integration Guide](docs/BANK_INTEGRATION.md)
-- **Demo Video**: [REKHA_demo_final.mp4](docs/REKHA_demo_final.mp4) (narrated 1080p walkthrough with smooth 4K-oversampled zoom & 1.40x slow-motion)
+- **Demo Video**: [REKHA_demo_final.mp4](docs/REKHA_demo_final.mp4) (narrated 8-step 1080p walkthrough with smooth 4K-oversampled zoom & 1.40x slow-motion)
 - **Screenshots**: *(Add English/Hindi warning and Merchant HOLD screenshots)*
 
 ---
