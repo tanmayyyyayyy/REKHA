@@ -765,6 +765,65 @@ def test_assess_layer1_endpoint_returns_200():
     res = client.post("/api/assess/layer1", json={"transaction_type": "PAY", "payee_upi_id": "friend@okicici", "amount": 500})
     assert res.status_code == 200
 
+
+def test_per_user_payee_history_updates_median_and_known_payee():
+    from fastapi.testclient import TestClient
+    from main import app
+    from rekha_engine.auth import create_sandbox_token
+
+    client = TestClient(app)
+    hdr = {"Authorization": f"Bearer {create_sandbox_token('hist_user_1', 'payer')}"}
+
+    # 1. First safe payment establishes baseline (median = 1000, known payee = tea.shop@okicici)
+    r1 = client.post(
+        "/api/checks",
+        headers=hdr,
+        json={
+            "transaction_type": "PAY",
+            "payee_upi_id": "tea.shop@okicici",
+            "amount": 1000,
+            "is_new_beneficiary": False,
+            "active_unknown_call": False,
+            "told_keep_secret": False,
+            "asked_screen_share": False,
+        },
+    ).json()
+    assert r1["dont_pay_yet"] is False
+
+    # 2. Second payment to same payee recognizes it as known
+    r2 = client.post(
+        "/api/checks",
+        headers=hdr,
+        json={
+            "transaction_type": "PAY",
+            "payee_upi_id": "tea.shop@okicici",
+            "amount": 1000,
+            "active_unknown_call": False,
+            "told_keep_secret": False,
+            "asked_screen_share": False,
+        },
+    ).json()
+    assert r2["payee_history_used"] is True
+    assert r2["is_new_beneficiary"] is False
+    assert r2["user_median_amount"] == 1000.0
+
+    # 3. Large payment to a brand-new payee is flagged relative to user's own median (1000)
+    r3 = client.post(
+        "/api/checks",
+        headers=hdr,
+        json={
+            "transaction_type": "PAY",
+            "payee_upi_id": "brand.new@ybl",
+            "amount": 10000,
+            "active_unknown_call": False,
+            "told_keep_secret": False,
+            "asked_screen_share": False,
+        },
+    ).json()
+    assert r3["is_new_beneficiary"] is True
+    assert r3["user_median_amount"] == 1000.0
+    assert "HIGH_AMOUNT" in r3["reason_codes"]
+
     # Coached 24h+ advance declaration with 4 coercion events (including tamper floor)
     coached_decl = client.post(
         "/api/assess/fused",

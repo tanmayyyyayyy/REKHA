@@ -859,6 +859,30 @@ def create_payment_check(
         except Exception:
             uid = "anon"
     l1_data = payload.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events", "lang"})
+    payee_history_used = False
+    if uid != "anon":
+        with SessionLocal() as db:
+            past_rows = [
+                r
+                for r in db.query(PaymentCheckRow)
+                .filter(PaymentCheckRow.dont_pay_yet == 0)
+                .all()
+                if check_owners.get(r.check_id) == uid
+            ]
+        if past_rows:
+            payee_history_used = True
+            past_amounts = sorted(float(r.amount) for r in past_rows if r.amount and r.amount > 0)
+            if past_amounts:
+                mid = len(past_amounts) // 2
+                l1_data["user_median_amount"] = (
+                    past_amounts[mid]
+                    if len(past_amounts) % 2 == 1
+                    else (past_amounts[mid - 1] + past_amounts[mid]) / 2.0
+                )
+            past_payees = {r.payee_upi_id.strip().lower() for r in past_rows if r.payee_upi_id}
+            current_payee = (l1_data.get("payee_upi_id") or "").strip().lower()
+            if current_payee:
+                l1_data["is_new_beneficiary"] = current_payee not in past_payees
     res = assess_layer1(Layer1Request(**l1_data))
     final_score, final_level = res.risk_score, res.risk_level
     user_feed = simulated_bank_feed.get(uid, [])
@@ -929,6 +953,9 @@ def create_payment_check(
             "risk_level": final_level,
             "dont_pay_yet": dont_pay_yet,
             "reason_codes": reason_codes,
+        "payee_history_used": payee_history_used,
+        "user_median_amount": float(l1_data.get("user_median_amount", 2500.0)),
+        "is_new_beneficiary": bool(l1_data.get("is_new_beneficiary", True)),
             "lang": payload.lang,
         },
     )
@@ -944,6 +971,9 @@ def create_payment_check(
         "dont_pay_yet": dont_pay_yet,
         "risk_factors": res.risk_factors,
         "reason_codes": reason_codes,
+        "payee_history_used": payee_history_used,
+        "user_median_amount": float(l1_data.get("user_median_amount", 2500.0)),
+        "is_new_beneficiary": bool(l1_data.get("is_new_beneficiary", True)),
         "explanation": res.explanation,
         "guardian_asked": False,
         "guardian_reply": None,
