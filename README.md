@@ -24,15 +24,37 @@ REKHA separates **Risk Scoring**, **Contextual Sequence Rules**, and **Human-Con
 
 ## Architecture
 
-```text
-Consumer PWA / Merchant Checkout (/v1/assess)
-        │
-        ▼
-FastAPI Risk Engine (Layer 1: Payment + Layer 2: 72h Sequence)
-        │
-        ├──► Pre-Payment Warning (EN / HI + Voice)
-        ├──► Investigation Queue (RBAC: admin / guardian / bank_reviewer)
-        └──► Persistent SQLite / PostgreSQL + SHA-256 Audit Ledger
+```mermaid
+flowchart TD
+    subgraph Channels["Client & Partner Channels"]
+        C["Consumer PWA (/, /check, /demo)<br/>PAY · QR · COLLECT_REQUEST · Message Check"]
+        M["Merchant Checkout (/checkout)<br/>POST /v1/assess (X-API-Key, Idempotency-Key)"]
+        R["Report Scam & Emergency (1930)<br/>POST /api/reports · Chakshu · cybercrime.gov.in"]
+    end
+
+    subgraph Engine["FastAPI Risk Engine (backend/main.py)"]
+        L1["Layer 1: Single Payment Intelligence<br/>Collect abuse · Watchlist · Per-user median & payee history · QR"]
+        L2["Layer 2: 72h Contextual Sequence Engine<br/>FD_LIQUIDATION + NEW_BENEFICIARY + LIMIT_INCREASE + SAFETY_RULE_DISABLED"]
+        OV["Policy Overrides<br/>Self-reported coercion (No points added) · Community-Flagged (2+ reports)"]
+    end
+
+    subgraph Governance["Human Accountability & Storage"]
+        UI["Plain-Language Alert (EN / हिन्दी + Voice)<br/>No warning signs · Verify first · Don't pay yet"]
+        Q["Investigation Queue (/cases)<br/>RBAC: admin · guardian · bank_reviewer"]
+        DB[("SQLite / PostgreSQL 16<br/>Cases · Checks · Users · Revoked Tokens")]
+        LED[("SHA-256 Audit Ledger<br/>GET /api/audit/verify")]
+    end
+
+    C --> L1
+    M --> L1
+    R --> OV
+    L1 --> L2
+    L2 --> OV
+    OV --> UI
+    OV --> Q
+    Q --> DB
+    Q --> LED
+    OV --> LED
 ```
 
 - **Backend**: Python 3.13, FastAPI, SQLAlchemy (SQLite local / PostgreSQL 16 in Docker), NetworkX, custom HMAC-signed tokens & PBKDF2 password hashing.
