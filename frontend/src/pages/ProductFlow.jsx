@@ -210,25 +210,25 @@ export function ProductHome() {
       "history", "emptyHistory", "dontPay", "lowRisk", "dontPayGoBack", "policeBankTip",
       "yes", "no", "listen", "sendWhatsapp", "scanQr",
     ];
-    Promise.all(
-      keys.map(async (k) => {
-        const val = COPY.en[k];
-        if (!val) return [k, val];
-        try {
-          const r = await fetch(`${API}/api/translate`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: val, target_language_code: code, source_language_code: "en-IN" }),
+    const joined = keys.map((k) => COPY.en[k] || "").join("\n");
+    fetch(`${API}/api/translate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: joined, target_language_code: code, source_language_code: "en-IN" }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d?.configured || !d.translated_text) return;
+        const lines = d.translated_text.split("\n");
+        if (lines.length === keys.length) {
+          const obj = { ...COPY.en };
+          keys.forEach((k, i) => {
+            if (lines[i]?.trim()) obj[k] = lines[i].trim();
           });
-          const d = r.ok ? await r.json() : null;
-          return [k, d?.configured && d.translated_text ? d.translated_text : val];
-        } catch {
-          return [k, val];
+          setSarvamCopy((prev) => ({ ...prev, [lang]: obj }));
         }
       })
-    ).then((pairs) => {
-      setSarvamCopy((prev) => ({ ...prev, [lang]: { ...COPY.en, ...Object.fromEntries(pairs) } }));
-    });
+      .catch(() => {});
   }, [lang, sarvamCopy]);
 
   useEffect(() => {
