@@ -35,6 +35,7 @@ function RiskGauge({ score = 0, level = "LOW" }) {
 
 export default function InvestigationFlow() {
   const [cases, setCases] = useState([]);
+  const [reports, setReports] = useState([]);
   const [selected, setSelected] = useState(null);
   const [filter, setFilter] = useState("ALL");
   const [sortBy, setSortBy] = useState("risk_score");
@@ -184,6 +185,27 @@ export default function InvestigationFlow() {
             className="px-3 py-2 rounded-lg border border-[#0F172A]/20 text-sm font-medium cursor-pointer"
           >
             Sign out
+          </button>
+          <button
+            onClick={() => {
+              const header = ["case_id", "payee_upi_id", "amount", "risk_score", "risk_level", "status", "explanation"];
+              const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+              const rows = [header.join(","), ...cases.map((c) => header.map((k) => esc(c[k])).join(","))];
+              const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(blob);
+              a.download = "rekha_cases_report.csv";
+              a.click();
+            }}
+            className="px-4 py-2 rounded-lg border border-[#0F172A]/20 bg-white hover:bg-[#F8FAFC] text-[#0F172A] text-sm font-semibold cursor-pointer"
+          >
+            Export Excel (CSV)
+          </button>
+          <button
+            onClick={() => window.print()}
+            className="px-4 py-2 rounded-lg border border-[#0F172A]/20 bg-white hover:bg-[#F8FAFC] text-[#0F172A] text-sm font-semibold cursor-pointer"
+          >
+            Print Report
           </button>
           <button
             onClick={triggerFlaggedTx}
@@ -380,6 +402,71 @@ export default function InvestigationFlow() {
               );
             })}
           </div>
+        </section>
+
+        <section className="bg-white rounded-xl border border-[#151A2D]/10 p-6 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-[#0F172A]">Reported Scam Numbers &amp; UPI IDs</h2>
+              <p className="text-xs text-[#475569]">Submitted via the Report Scam modal (logged to the SHA-256 ledger).</p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const r = await fetch(`${API}/api/reports`, { headers: { Authorization: `Bearer ${token}` } });
+                  if (r.ok) setReports(await r.json());
+                }}
+                className="px-3 py-1.5 rounded-lg border border-[#0F172A]/20 bg-white hover:bg-[#F8FAFC] text-xs font-semibold cursor-pointer"
+              >
+                Load Reports
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const header = ["report_id", "phone_number", "upi_id", "scam_type", "notes"];
+                  const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+                  const rows = [header.join(","), ...reports.map((rep) => header.map((k) => esc(rep[k])).join(","))];
+                  const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+                  const a = document.createElement("a");
+                  a.href = URL.createObjectURL(blob);
+                  a.download = "rekha_scam_reports.csv";
+                  a.click();
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1e40af] text-white text-xs font-semibold cursor-pointer"
+              >
+                Export Reports CSV
+              </button>
+            </div>
+          </div>
+          {reports.length === 0 ? (
+            <p className="text-xs text-[#475569]">Click &quot;Load Reports&quot; to view user-submitted scam reports.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="text-xs text-[#475569] border-b border-[#151A2D]/10">
+                  <tr>
+                    <th className="py-2 pr-3">Report ID</th>
+                    <th className="py-2 pr-3">Phone</th>
+                    <th className="py-2 pr-3">UPI ID</th>
+                    <th className="py-2 pr-3">Type</th>
+                    <th className="py-2">Notes</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#151A2D]/10 text-xs">
+                  {reports.map((rep) => (
+                    <tr key={rep.report_id}>
+                      <td className="py-2 pr-3 font-mono">{rep.report_id}</td>
+                      <td className="py-2 pr-3">{rep.phone_number || "-"}</td>
+                      <td className="py-2 pr-3 font-medium">{rep.upi_id || "-"}</td>
+                      <td className="py-2 pr-3">{rep.scam_type}</td>
+                      <td className="py-2 text-[#475569]">{rep.notes || "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
         </>
         )}
