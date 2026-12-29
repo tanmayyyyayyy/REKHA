@@ -469,6 +469,8 @@ const REASON_COPY = {
     NEW_BENEFICIARY: "A new payee was added recently.",
     LIMIT_INCREASE: "Your payment limit was increased recently.",
     SAFETY_RULE_DISABLED: "A safety setting was turned off recently.",
+    PAYMENT_DIRECTION_MISMATCH: "The message promises money in, but approving this payment sends money out.",
+    INVOICE_PAYEE_MISMATCH: "The payment recipient differs from the UPI ID on your original invoice.",
     COMMUNITY_FLAGGED: "This UPI ID was reported as a scam by users in this sandbox.",
   },
   bn: {
@@ -644,9 +646,30 @@ const REASON_COPY = {
     NEW_BENEFICIARY: "हाल ही में एक नया प्राप्तकर्ता जोड़ा गया है।",
     LIMIT_INCREASE: "हाल ही में आपकी भुगतान सीमा बढ़ाई गई है।",
     SAFETY_RULE_DISABLED: "हाल ही में एक सुरक्षा नियम बंद किया गया है।",
+    PAYMENT_DIRECTION_MISMATCH: "संदेश पैसे मिलने का दावा करता है, लेकिन मंज़ूरी देने से आपके खाते से पैसे जाएंगे।",
+    INVOICE_PAYEE_MISMATCH: "भुगतान की UPI ID मूल इनवॉइस में दी गई ID से अलग है।",
     COMMUNITY_FLAGGED: "इस UPI ID को इस सैंडबॉक्स में उपयोगकर्ताओं द्वारा स्कैम के रूप में रिपोर्ट किया गया है।",
   },
 };
+
+const VERIFY = {
+  refund_qr: ["Do not approve this outgoing payment for a refund. Check the refund in the original order.", "रिफंड के लिए यह भुगतान मंज़ूर न करें। मूल ऑर्डर में रिफंड की पुष्टि करें।"],
+  invoice: ["Contact the merchant through the original order or a known number and confirm the destination.", "मूल ऑर्डर या परिचित नंबर से व्यापारी से संपर्क कर UPI ID की पुष्टि करें।"],
+  collect: ["Decline the request. Check the refund through the original order or the merchant’s official app.", "अनुरोध अस्वीकार करें। रिफंड की पुष्टि मूल ऑर्डर या व्यापारी के आधिकारिक ऐप से करें।"],
+  contact: ["End the call or screen share. Contact the organisation using a number you already trust.", "कॉल या स्क्रीन शेयर बंद करें। संस्था के भरोसेमंद नंबर पर खुद संपर्क करें।"],
+  bank: ["Pause the payment. Open your bank app directly and review recent account changes.", "भुगतान रोकें। अपने बैंक ऐप में हाल के बदलाव जांचें।"],
+  recipient: ["Contact the recipient through a known number and confirm the UPI ID and amount.", "परिचित नंबर से संपर्क करें और UPI ID तथा रकम की पुष्टि करें।"],
+};
+const SOURCES = {
+  submitted_comparison: ["Your submitted evidence", "आपके दिए हुए विवरण"],
+  simulated_bank_feed: ["Simulated bank event", "सिम्युलेटेड बैंक घटना"],
+  submitted_event: ["Submitted event", "दर्ज की गई घटना"],
+  community_report: ["Community report", "समुदाय की रिपोर्ट"],
+  sandbox_watchlist: ["Demo watchlist", "डेमो निगरानी सूची"],
+  user_report: ["Your answer", "आपका जवाब"],
+  payment_input: ["Payment check", "भुगतान जांच"],
+};
+const ANSWERS = { ACTIVE_CALL: "callReason", TOLD_KEEP_SECRET: "secretReason", ASKED_SCREEN_SHARE: "screenReason" };
 
 function formatCheckTime(iso, lang) {
   const d = new Date(iso);
@@ -707,12 +730,16 @@ export function ProductHome() {
   const [upiInput, setUpiInput] = useState("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [requestMessage, setRequestMessage] = useState("");
+  const [invoicePayee, setInvoicePayee] = useState("");
   const [onCall, setOnCall] = useState(null);
   const [keepSecret, setKeepSecret] = useState(null);
   const [screenShare, setScreenShare] = useState(null);
   const [submittedEmpty, setSubmittedEmpty] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [result, setResult] = useState(null);
+  const [paused, setPaused] = useState(false);
+  const [checkError, setCheckError] = useState(false);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(false);
   const [reminder, setReminder] = useState("");
@@ -728,6 +755,10 @@ export function ProductHome() {
   const [sarvamWarning, setSarvamWarning] = useState("");
   const [sarvamCopy, setSarvamCopy] = useState({});
   const qrRef = useRef(null);
+  const qrAmount = upiInput.trim().toLowerCase().startsWith("upi://pay?")
+    ? new URLSearchParams(upiInput.split("?")[1]).get("am")
+    : null;
+  const hasQrAmount = qrAmount !== null && /^\d+(\.\d{1,2})?$/.test(qrAmount) && Number(qrAmount) > 0;
   const t = COPY[lang] || sarvamCopy[lang] || COPY.en;
   const token = typeof window !== "undefined" ? localStorage.getItem("rekha_token") : null;
 
@@ -864,6 +895,9 @@ export function ProductHome() {
     }
     setSubmittedEmpty(false);
     setLoading(true);
+    setPaused(false);
+    setCheckError(false);
+    setResult(null);
     const isQrLink = upiInput.trim().toLowerCase().startsWith("upi://pay");
     try {
       const tok = localStorage.getItem("rekha_token");
@@ -878,6 +912,8 @@ export function ProductHome() {
           qr_link: isQrLink ? upiInput.trim() : null,
           amount: Number(amount.replace(/[^0-9]/g, "")) || 0,
           note,
+          request_message: requestMessage,
+          invoice_payee: invoicePayee,
           active_unknown_call: onCall,
           told_keep_secret: keepSecret,
           asked_screen_share: screenShare,
@@ -885,44 +921,32 @@ export function ProductHome() {
         }),
       });
       const data = await r.json();
-      const numericAmt = Number(amount.replace(/[^0-9]/g, "")) || 0;
-      const promisesRefund = /\b(refund|receive|cashback|credit|prize|reward|revers(e|al)|get\s+money|return\s+money)\b/i.test(
-        compareText
-      );
-      if (promisesRefund && numericAmt > 0) {
-        data.dont_pay_yet = true;
-        data.compare_mismatch = true;
-        data.compare_message =
-          lang === "hi"
-            ? `यह संदेश ₹${numericAmt.toLocaleString("en-IN")} रिफंड/पैसे मिलने का वादा करता है, लेकिन यह QR/लिंक आपके खाते से ₹${numericAmt.toLocaleString("en-IN")} भेजने की मांग कर रहा है। हमेशा मूल ऑर्डर (original order) से अपना रिफंड जांचें।`
-            : `This message promises a refund, but this QR/link requests an outgoing ₹${numericAmt.toLocaleString("en-IN")} payment. Check the refund through the original order.`;
-      }
+      if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Payment check failed");
       setResult({ ...data, lang });
       loadHistory();
+    } catch (problem) {
+      setCheckError(problem.message);
     } finally {
       setLoading(false);
     }
   };
 
-  const reasonsList = [];
-  if (result?.compare_mismatch && result?.compare_message) {
-    reasonsList.push(result.compare_message);
-  }
-  if (onCall) reasonsList.push(t.callReason);
-  if (keepSecret) reasonsList.push(t.secretReason);
-  if (screenShare) reasonsList.push(t.screenReason);
-  if (Array.isArray(result?.reason_codes) && result.reason_codes.length > 0) {
-    result.reason_codes.forEach((code) => {
-      if (REASON_COPY[lang]?.[code]) reasonsList.push(REASON_COPY[lang][code]);
-    });
-  } else if (result?.explanation) {
-    reasonsList.push(result.explanation);
-  }
+  const localeIndex = lang === "hi" ? 1 : 0;
+  const evidence = (result?.evidence || []).map(({ code, source, ...detail }) => ({
+    ...detail,
+    code,
+    text: t[ANSWERS[code]] || REASON_COPY[lang]?.[code] || code.replaceAll("_", " "),
+    label: SOURCES[source]?.[localeIndex],
+  }));
+  const reasonsList = evidence.length ? evidence.map(({ text }) => text) : [result?.explanation].filter(Boolean);
+  const verificationStep = (VERIFY[result?.verification] || VERIFY.recipient)[localeIndex];
 
   const handleGoBack = () => {
     setUpiInput("");
     setAmount("");
     setNote("");
+    setRequestMessage("");
+    setInvoicePayee("");
     setOnCall(null);
     setKeepSecret(null);
     setScreenShare(null);
@@ -934,7 +958,7 @@ export function ProductHome() {
     if (!result || typeof window === "undefined" || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
     const verdict = result.dont_pay_yet ? t.dontPay : t.lowRisk;
-    const nextStep = result.dont_pay_yet ? t.policeBankTip : "";
+    const nextStep = result.dont_pay_yet ? verificationStep : "";
     const utter = new SpeechSynthesisUtterance(`${verdict}. ${reasonsList.join(" ")} ${nextStep}`);
     utter.lang = lang === "hi" ? "hi-IN" : "en-IN";
     window.speechSynthesis.speak(utter);
@@ -1037,7 +1061,7 @@ export function ProductHome() {
                   <div className="mt-1 relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 font-semibold text-[#151A2D]/70">₹</span>
                     <input
-                      required
+                      required={!hasQrAmount}
                       type="text"
                       inputMode="numeric"
                       pattern="[0-9]*"
@@ -1064,34 +1088,19 @@ export function ProductHome() {
                 <YesNoRow label={t.q3} value={screenShare} onChange={setScreenShare} yesLabel={t.yes} noLabel={t.no} showError={submittedEmpty} errorText={t.pleaseAnswer} />
               </div>
 
-              <div className="rounded-lg border border-[#151A2D]/15 bg-[#F8FAFC] p-3">
-                <button
-                  type="button"
-                  onClick={() => setShowCompare((v) => !v)}
-                  className="w-full flex items-center justify-between text-xs font-semibold text-[#0F172A] cursor-pointer"
-                >
-                  <span>
-                    {lang === "hi"
-                      ? "संदेश या इनवॉइस से तुलना करें (वैकल्पिक)"
-                      : "Compare a message or invoice (optional)"}
-                  </span>
-                  <span className="text-[#1D4ED8]">{showCompare ? "−" : "+"}</span>
-                </button>
-                {showCompare && (
-                  <textarea
-                    rows={2}
-                    value={compareText}
-                    onChange={(e) => setCompareText(e.target.value)}
-                    placeholder={
-                      lang === "hi"
-                        ? "जैसे: Scan this QR to receive your ₹20,000 refund."
-                        : "e.g. Scan this QR to receive your ₹20,000 refund."
-                    }
-                    className="mt-2 w-full px-3 py-2 rounded-lg border border-[#151A2D]/20 bg-white text-xs"
-                  />
-                )}
-              </div>
-
+              <details className="rounded-lg border border-slate-200 p-3">
+                <summary className="cursor-pointer font-semibold">{lang === "hi" ? "संदेश या इनवॉइस जांचें" : "Compare a message or invoice"}</summary>
+                <label className="mt-3 block text-sm font-medium">
+                  {lang === "hi" ? "भुगतान या रिफंड संदेश" : "Payment or refund message"}
+                  <textarea maxLength={2000} value={requestMessage} onChange={event => setRequestMessage(event.target.value)}
+                    className="mt-1 block w-full rounded-lg border border-slate-300 p-2" />
+                </label>
+                <label className="mt-3 block text-sm font-medium">
+                  {lang === "hi" ? "मूल इनवॉइस की UPI ID" : "UPI ID from the original invoice"}
+                  <input maxLength={100} value={invoicePayee} onChange={event => setInvoicePayee(event.target.value)}
+                    className="mt-1 block w-full rounded-lg border border-slate-300 p-2" />
+                </label>
+              </details>
               <button
                 type="submit"
                 disabled={loading}
@@ -1106,6 +1115,9 @@ export function ProductHome() {
           <div className="lg:col-span-6 space-y-6">
             <section className="bg-white rounded-xl border border-[#151A2D]/10 p-6 shadow-xs">
               <h2 className="text-base font-semibold mb-4">{t.riskResult}</h2>
+              {checkError && <p role="alert" className="text-sm text-red-700">
+                {lang === "hi" ? "जांच पूरी नहीं हुई। फिर कोशिश करें।" : checkError}
+              </p>}
               {!result ? (
                 <div className="py-8 text-center text-sm text-[#475569]">
                   {reminder ? (
@@ -1135,8 +1147,11 @@ export function ProductHome() {
                     </div>
                   )}
                   <ul className="space-y-1 text-sm text-[#151A2D]/85 list-disc pl-4">
-                    {reasonsList.map((line, i) => (
-                      <li key={i}>{line}</li>
+                    {evidence.map(({ code, text, label, message_excerpt, invoice_payee, payment_payee }) => (
+                      <li key={code}><span className="mr-2 rounded bg-white px-2 py-0.5 text-xs font-semibold">{label}</span>{text}
+                        {message_excerpt && <div className="mt-1"><q>{message_excerpt}</q><p>Payment direction: outgoing</p></div>}
+                        {invoice_payee && <div className="mt-1"><p>Original invoice: {invoice_payee}</p><p>Payment destination: {payment_payee}</p></div>}
+                      </li>
                     ))}
                   </ul>
                   {sarvamWarning && (
@@ -1146,9 +1161,24 @@ export function ProductHome() {
                   )}
                   {result.dont_pay_yet && (
                     <div className="p-3 rounded-lg bg-[#CF3A36]/10 text-sm font-bold text-[#CF3A36]">
-                      {t.policeBankTip}
+                      <strong>{lang === "hi" ? "अगला कदम" : "What to do now"}</strong>
+                      <p className="mt-1">{verificationStep}</p>
                     </div>
                   )}
+                  <p className="text-xs text-slate-700">
+                    {result.bank_context === "simulated"
+                      ? (lang === "hi" ? "सिम्युलेटेड बैंक इतिहास शामिल है।" : "This check includes simulated bank history.")
+                      : (lang === "hi" ? "बैंक इतिहास उपलब्ध नहीं है।" : "Bank history unavailable.")}
+                  </p>
+                  {result.dont_pay_yet && (
+                    <button type="button" onClick={() => setPaused(true)} disabled={paused}
+                      className="w-full rounded-xl bg-[#CF3A36] py-3 text-sm font-semibold text-white disabled:opacity-60">
+                      {lang === "hi" ? "भुगतान जांच रोकें" : "Pause payment check"}
+                    </button>
+                  )}
+                  {paused && <p role="status" className="text-sm font-semibold">
+                    {lang === "hi" ? "जांच रुकी है। पुष्टि तक अपने UPI ऐप में आगे न बढ़ें।" : "Check paused. Leave the payment unconfirmed in your UPI app while you verify."}
+                  </p>}
                   <button
                     type="button"
                     onClick={handleGoBack}

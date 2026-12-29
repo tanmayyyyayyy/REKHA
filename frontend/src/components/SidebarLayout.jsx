@@ -290,10 +290,12 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
                 onSubmit={async (e) => {
                   e.preventDefault();
                   setReportStatus("");
+                  const reportToken = localStorage.getItem("rekha_token");
+                  const reportAuth = reportToken ? { Authorization: "Bearer " + reportToken } : {};
                   try {
                     const r = await fetch(`${API}/api/reports`, {
                       method: "POST",
-                      headers: { "Content-Type": "application/json" },
+                      headers: { "Content-Type": "application/json", ...reportAuth },
                       body: JSON.stringify({
                         phone_number: reportPhone,
                         upi_id: reportUpi,

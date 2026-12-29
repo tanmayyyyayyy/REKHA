@@ -1,0 +1,24 @@
+.lk-bank{min-height:100vh;background:#f4f5f0;color:#122c27;font-family:system-ui,sans-serif}
+.lk-header{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem clamp(1rem,4vw,3.5rem);background:#fff;border-bottom:1px solid #dce2da}
+.lk-brand,.lk-header-actions,.lk-actions,.lk-heading,.lk-risk h2{display:flex;align-items:center;gap:.75rem}
+.lk-brand{font-size:1.1rem;font-weight:800;letter-spacing:-.025em;color:#12483d}.lk-brand small{display:block;font-size:.73rem;color:#46635b;font-weight:500;letter-spacing:0}
+.lk-header-actions a{font-size:.83rem;color:#125648;text-decoration:underline}.lk-tag{background:#f4e6bc;color:#5b4409;border-radius:999px;padding:.23rem .55rem;font-size:.75rem;font-weight:700}
+.lk-layout{max-width:1450px;margin:auto;display:grid;grid-template-columns:205px minmax(0,1fr);min-height:calc(100vh - 65px)}
+.lk-nav{display:flex;flex-direction:column;align-items:stretch;gap:.35rem;padding:1rem;border-right:1px solid #dce2da}
+.lk-bank button{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;padding:.62rem .85rem;border:1px solid transparent;border-radius:9px;background:#155e4f;color:#fff;font-size:.88rem;font-weight:700;cursor:pointer}
+.lk-bank button:hover{background:#104b3f}.lk-bank button:disabled{opacity:.55;cursor:not-allowed}
+.lk-bank button.lk-secondary,.lk-nav button{background:#fff;color:#164f43;border-color:#d5e1d8}.lk-bank button.lk-secondary:hover,.lk-nav button:hover{background:#e6f1e8}
+.lk-nav button{justify-content:flex-start;text-align:left;white-space:nowrap}.lk-nav button[aria-current="page"]{border-color:#90b7a0;background:#d9ede0}
+.lk-content{display:grid;align-content:start;gap:1rem;padding:clamp(1rem,3vw,2.5rem);min-width:0}.lk-heading{justify-content:space-between;flex-wrap:wrap}.lk-bank h1{font-size:clamp(1.65rem,4vw,2.55rem);letter-spacing:-.045em;font-weight:790;line-height:1.1}
+.lk-card h2{font-size:1.05rem;font-weight:760}.lk-bank p,.lk-bank small{color:#45635a;line-height:1.55}
+.lk-hero{display:grid;justify-items:start;gap:.6rem;padding:clamp(1.5rem,5vw,3rem);border-radius:18px;background:radial-gradient(at 90% 15%,#24765e,transparent 58%),#0d3f35;color:white}
+.lk-hero h2{font-size:clamp(2rem,6vw,3.8rem);letter-spacing:-.06em;font-weight:780}.lk-hero p{color:#d5e9e0}.lk-hero button{margin-top:.5rem;background:#fff;color:#12483d}.lk-hero button:hover{background:#e4efe7}
+.lk-card{display:grid;justify-items:start;align-content:start;gap:.8rem;padding:1.15rem;background:#fff;border:1px solid #dce2da;border-radius:14px;min-width:0}.lk-card>strong{font-size:1.4rem}
+.lk-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;align-items:start}.lk-list{display:grid;gap:.5rem;width:100%;list-style:none;padding:0}.lk-list li{padding:.62rem .75rem;border-radius:8px;background:#eff4ef;overflow-wrap:anywhere}.lk-list small{display:block;font-size:.75rem}
+.lk-bank label{display:grid;gap:.3rem;width:100%;font-size:.85rem;font-weight:650}.lk-bank input:not([type=checkbox]),.lk-bank select{width:100%;padding:.6rem;border:1px solid #bfcec3;border-radius:7px;background:#fff;color:#122c27}
+.lk-bank label.lk-check{display:flex;align-items:center;gap:.55rem}.lk-bank :focus-visible{outline:2px solid #19745c;outline-offset:3px}
+.lk-risk-hold,.lk-bank .lk-error{color:#9c231e}.lk-risk-warn{color:#805503}.lk-risk-allow,.lk-credit{color:#126043}
+.lk-error,.lk-message{padding:.7rem .9rem;border-radius:8px}.lk-error{background:#fae9e6}.lk-message{background:#dff1e3}
+.lk-table-wrap{max-width:100%;overflow:auto;width:100%}.lk-bank table{width:100%;border-collapse:collapse;text-align:left;font-size:.88rem}.lk-bank th,.lk-bank td{padding:.65rem;border-bottom:1px solid #e1e8df;white-space:nowrap}.lk-bank th{background:#f0f5f0}
+.lk-bank footer{font-size:.76rem;color:#46635b}.lk-actions{flex-wrap:wrap}
+@media(max-width:730px){.lk-layout{display:block}.lk-nav{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid #dce2da}.lk-columns{grid-template-columns:1fr}.lk-header-actions{flex-wrap:wrap;justify-content:flex-end}}

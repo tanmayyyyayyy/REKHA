@@ -110,6 +110,16 @@ Demo accounts are only active when `DEMO_MODE=true`:
 
 ---
 
+## Live checkout walkthrough
+
+Open **Merchant Checkout → Live risk update** in local demo mode.
+
+1. Select **Start coercion scenario** or **Start legitimate look-alike**. Both begin with an ALLOW assessment for the same simulated ₹50,000 payment.
+2. Select **Simulate bank limit increase**. The open checkout fetches the updated assessment automatically. The coercion case moves to HOLD. The look-alike moves to WARN and can be confirmed after the user acknowledges independent verification.
+3. An updated assessment invalidates an earlier confirmation request. A simulated HOLD requires reviewer intervention and cannot be confirmed from checkout.
+
+The demo polls the backend about every 750 ms while the checkout is open. Demo checkout sessions expire after ten minutes and are stored in the running server process.
+
 ## Testing & Verification
 
 ```bash
@@ -121,6 +131,16 @@ cd frontend && npm run build
 ```
 
 ---
+
+### Compare payment-only scoring with timeline scoring
+
+From the repository root, run the following with the backend environment active.
+
+~~~bash
+python backend/scripts/eval_50_scenarios.py
+~~~
+
+The comparison reports missed scams, false alerts by legitimate scenario group, p95 in-process scoring time, and early detections before the simulated payment. It uses 50 synthetic scenarios. The timing excludes network and database work.
 
 ## Documentation & Media
 
@@ -139,3 +159,15 @@ REKHA is a **hackathon / sandbox prototype**, not production banking infrastruct
 - **Advisory vs. blocking**: The consumer PWA advises the user (`Don't pay yet`); actual payment blocking requires bank/PSP integration.
 - **Static scam graph**: The NetworkX mule graph in Intelligence Lab is seeded with synthetic links for illustration.
 - **Message checker**: Uses phrase-based matching with Hinglish negation awareness, which can miss reworded scams.
+
+## Lakshman Bank demo
+
+Open http://localhost:5173/lakshman with the backend in demo mode. Add Example Merchant (merchant@demo), then review a 500 rupee transfer without confirming. Liquidate the demo fixed deposit and raise the per-transfer limit to 300000 rupees. Review the same transfer again to see REKHA move from ALLOW (15) to HOLD (55). Check the statement for the FD credit. A held transfer does not debit the account.
+
+Accounts are isolated in memory and expire after one hour. Restarting the backend clears them. Use example data only.
+
+## Scam detection demo
+
+- Payment Check: paste a demo payment URI with pa=replacement@demo and an amount, then open Compare a message or invoice. Use "Scan this QR to receive your refund" and original@demo as the original invoice UPI ID. Check the outgoing direction and both destinations in the result. Compare with "Your refund has been credited" and a matching invoice payee.
+- Lakshman Bank: add a new beneficiary and confirm a simulated 100 rupee transfer. Then review a 50000 rupee transfer to the same beneficiary within one hour. REKHA requires independent verification and shows the earlier debit.
+- Investigation Queue: sign in as an admin or bank reviewer and load Reported UPI destinations. Two distinct signed-in demo accounts reporting the same destination produce a community warning. Anonymous submissions do not count toward that warning. Repeated submissions from the same account within 30 days are counted once. Reviewer status records an evidence check and does not certify the destination.

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import SidebarLayout from "../components/SidebarLayout";
 import UpiPhone from "../components/UpiPhone";
@@ -81,6 +82,9 @@ export default function DemoPage() {
       title="Demo Centre"
       subtitle="Step-by-step interactive fraud & coercion simulation."
     >
+      <Link to="/lakshman" className="mb-4 inline-flex rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white">
+        Open Lakshman Bank netbanking
+      </Link>
       <div className="space-y-6">
         {/* Scenario Selection & Progress */}
         <div className="bg-white rounded-xl border border-[#151A2D]/10 p-5 flex flex-wrap items-center justify-between gap-4">
