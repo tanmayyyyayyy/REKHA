@@ -180,6 +180,7 @@ export function ProductHome() {
   const [ocrLoading, setOcrLoading] = useState(false);
   const [showAlreadyPaid, setShowAlreadyPaid] = useState(false);
   const [sarvamWarning, setSarvamWarning] = useState("");
+  const [sarvamTitle, setSarvamTitle] = useState("");
   const qrRef = useRef(null);
   const t = COPY[lang] || COPY.en;
   const token = typeof window !== "undefined" ? localStorage.getItem("rekha_token") : null;
@@ -197,6 +198,26 @@ export function ProductHome() {
       .then((d) => setHistory(Array.isArray(d) ? d : []))
       .catch(() => {});
   };
+
+  useEffect(() => {
+    if (lang === "en" || lang === "hi") {
+      setSarvamTitle("");
+      return;
+    }
+    const langMap = { mr: "mr-IN", bn: "bn-IN", ta: "ta-IN", te: "te-IN", gu: "gu-IN", kn: "kn-IN" };
+    const code = langMap[lang];
+    if (!code) return;
+    fetch(`${API}/api/translate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: COPY.en.pageTitle, target_language_code: code, source_language_code: "en-IN" }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.configured && d.translated_text) setSarvamTitle(d.translated_text);
+      })
+      .catch(() => {});
+  }, [lang]);
 
   useEffect(() => {
     if (!result || lang === "en" || lang === "hi") {
@@ -355,7 +376,7 @@ export function ProductHome() {
     : "#";
 
   return (
-    <SidebarLayout title={t.pageTitle} subtitle={t.pageSub} lang={lang}>
+    <SidebarLayout title={sarvamTitle || t.pageTitle} subtitle={t.pageSub} lang={lang}>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-end gap-2">
           <select
