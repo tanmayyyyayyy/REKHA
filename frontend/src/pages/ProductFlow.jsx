@@ -373,7 +373,7 @@ export function ProductHome() {
                       : "bg-[#F8FAFC] text-[#0F172A] border-[#0F172A]/15"
                   }`}
                 >
-                  {lang === "hi" ? "भुगतान / QR" : "Pay / QR"}
+                  {lang === "hi" ? "मैं पैसे भेज रहा हूँ / QR" : "I am paying / QR"}
                 </button>
                 <button
                   type="button"
@@ -387,7 +387,7 @@ export function ProductHome() {
                       : "bg-[#F8FAFC] text-[#0F172A] border-[#0F172A]/15"
                   }`}
                 >
-                  {lang === "hi" ? "कलेक्ट रिक्वेस्ट" : "Collect Request"}
+                  {lang === "hi" ? "किसी ने पैसे मांगे हैं" : "Someone asked me to pay"}
                 </button>
               </div>
               <label className="block text-sm">
