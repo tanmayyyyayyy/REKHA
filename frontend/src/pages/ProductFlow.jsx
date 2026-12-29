@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Tesseract from "tesseract.js";
 import { Html5Qrcode } from "html5-qrcode";
 import { QrCode, ShieldAlert, CheckCircle2, Share2, Clock, Volume2 } from "lucide-react";
 import SidebarLayout from "../components/SidebarLayout";
@@ -176,6 +177,7 @@ export function ProductHome() {
   const [msgText, setMsgText] = useState("");
   const [msgResult, setMsgResult] = useState(null);
   const [msgLoading, setMsgLoading] = useState(false);
+  const [ocrLoading, setOcrLoading] = useState(false);
   const [showAlreadyPaid, setShowAlreadyPaid] = useState(false);
   const qrRef = useRef(null);
   const t = COPY[lang];
@@ -572,28 +574,54 @@ export function ProductHome() {
               }
               className="w-full px-3 py-2 rounded-lg border border-[#151A2D]/20 text-sm"
             />
-            <button
-              type="button"
-              disabled={msgLoading || !msgText.trim()}
-              onClick={async () => {
-                setMsgLoading(true);
-                try {
-                  const r = await fetch(`${API}/api/message-check`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ text: msgText }),
-                  });
-                  setMsgResult(await r.json());
-                } finally {
-                  setMsgLoading(false);
-                }
-              }}
-              className="px-4 py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1e40af] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
-            >
-              {msgLoading
-                ? lang === "hi" ? "जांच हो रही है..." : "Checking..."
-                : lang === "hi" ? "संदेश जांचें" : "Check message"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={msgLoading || !msgText.trim()}
+                onClick={async () => {
+                  setMsgLoading(true);
+                  try {
+                    const r = await fetch(`${API}/api/message-check`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ text: msgText }),
+                    });
+                    setMsgResult(await r.json());
+                  } finally {
+                    setMsgLoading(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1e40af] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {msgLoading
+                  ? lang === "hi" ? "जांच हो रही है..." : "Checking..."
+                  : lang === "hi" ? "संदेश जांचें" : "Check message"}
+              </button>
+              <label className="px-3 py-2 rounded-lg border border-[#0F172A]/20 bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#0F172A] cursor-pointer">
+                {ocrLoading
+                  ? lang === "hi" ? "स्क्रीनशॉट पढ़ा जा रहा है..." : "Reading screenshot..."
+                  : lang === "hi" ? "स्क्रीनशॉट अपलोड (OCR)" : "Upload screenshot (OCR)"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={ocrLoading}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setOcrLoading(true);
+                    setMsgResult(null);
+                    try {
+                      const { data } = await Tesseract.recognize(file, "eng+hin");
+                      if (data?.text?.trim()) setMsgText(data.text.trim());
+                    } finally {
+                      setOcrLoading(false);
+                      e.target.value = "";
+                    }
+                  }}
+                />
+              </label>
+            </div>
             {msgResult && (
               <div
                 className={`p-3 rounded-lg border text-sm ${
