@@ -179,6 +179,7 @@ export function ProductHome() {
   const [msgLoading, setMsgLoading] = useState(false);
   const [ocrLoading, setOcrLoading] = useState(false);
   const [showAlreadyPaid, setShowAlreadyPaid] = useState(false);
+  const [sarvamWarning, setSarvamWarning] = useState("");
   const qrRef = useRef(null);
   const t = COPY[lang] || COPY.en;
   const token = typeof window !== "undefined" ? localStorage.getItem("rekha_token") : null;
@@ -196,6 +197,30 @@ export function ProductHome() {
       .then((d) => setHistory(Array.isArray(d) ? d : []))
       .catch(() => {});
   };
+
+  useEffect(() => {
+    if (!result || lang === "en" || lang === "hi") {
+      setSarvamWarning("");
+      return;
+    }
+    const langMap = { mr: "mr-IN", bn: "bn-IN", ta: "ta-IN", te: "te-IN", gu: "gu-IN", kn: "kn-IN" };
+    const code = langMap[lang];
+    if (!code) return;
+    const summaryText = result.dont_pay_yet
+      ? "Don't pay yet. " + (result.explanation || "")
+      : "No warning signs found. Still confirm who you are paying.";
+    fetch(`${API}/api/translate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: summaryText, target_language_code: code, source_language_code: "en-IN" }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.configured && d.translated_text) setSarvamWarning(d.translated_text);
+        else setSarvamWarning("");
+      })
+      .catch(() => setSarvamWarning(""));
+  }, [lang, result]);
 
   useEffect(() => {
     loadHistory();
@@ -494,6 +519,11 @@ export function ProductHome() {
                       <li key={i}>{line}</li>
                     ))}
                   </ul>
+                  {sarvamWarning && (
+                    <div className="p-3 rounded-lg bg-[#EFF6FF] border border-[#1D4ED8]/20 text-sm text-[#0F172A]">
+                      {sarvamWarning}
+                    </div>
+                  )}
                   {result.dont_pay_yet && (
                     <div className="p-3 rounded-lg bg-[#CF3A36]/10 text-sm font-bold text-[#CF3A36]">
                       {t.policeBankTip}
