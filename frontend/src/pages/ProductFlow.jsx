@@ -180,9 +180,9 @@ export function ProductHome() {
   const [ocrLoading, setOcrLoading] = useState(false);
   const [showAlreadyPaid, setShowAlreadyPaid] = useState(false);
   const [sarvamWarning, setSarvamWarning] = useState("");
-  const [sarvamTitle, setSarvamTitle] = useState("");
+  const [sarvamCopy, setSarvamCopy] = useState({});
   const qrRef = useRef(null);
-  const t = COPY[lang] || COPY.en;
+  const t = COPY[lang] || sarvamCopy[lang] || COPY.en;
   const token = typeof window !== "undefined" ? localStorage.getItem("rekha_token") : null;
 
   const loadHistory = () => {
@@ -200,24 +200,36 @@ export function ProductHome() {
   };
 
   useEffect(() => {
-    if (lang === "en" || lang === "hi") {
-      setSarvamTitle("");
-      return;
-    }
+    if (lang === "en" || lang === "hi" || sarvamCopy[lang]) return;
     const langMap = { mr: "mr-IN", bn: "bn-IN", ta: "ta-IN", te: "te-IN", gu: "gu-IN", kn: "kn-IN" };
     const code = langMap[lang];
     if (!code) return;
-    fetch(`${API}/api/translate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: COPY.en.pageTitle, target_language_code: code, source_language_code: "en-IN" }),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.configured && d.translated_text) setSarvamTitle(d.translated_text);
+    const keys = [
+      "pageTitle", "pageSub", "preCheck", "upiLabel", "amountLabel", "noteLabel",
+      "qCall", "qSecret", "qScreen", "checkBtn", "riskResult", "emptyResult",
+      "history", "emptyHistory", "dontPay", "lowRisk", "dontPayGoBack", "policeBankTip",
+      "yes", "no", "listen", "sendWhatsapp", "scanQr",
+    ];
+    Promise.all(
+      keys.map(async (k) => {
+        const val = COPY.en[k];
+        if (!val) return [k, val];
+        try {
+          const r = await fetch(`${API}/api/translate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: val, target_language_code: code, source_language_code: "en-IN" }),
+          });
+          const d = r.ok ? await r.json() : null;
+          return [k, d?.configured && d.translated_text ? d.translated_text : val];
+        } catch {
+          return [k, val];
+        }
       })
-      .catch(() => {});
-  }, [lang]);
+    ).then((pairs) => {
+      setSarvamCopy((prev) => ({ ...prev, [lang]: { ...COPY.en, ...Object.fromEntries(pairs) } }));
+    });
+  }, [lang, sarvamCopy]);
 
   useEffect(() => {
     if (!result || lang === "en" || lang === "hi") {
@@ -376,7 +388,7 @@ export function ProductHome() {
     : "#";
 
   return (
-    <SidebarLayout title={sarvamTitle || t.pageTitle} subtitle={t.pageSub} lang={lang}>
+    <SidebarLayout title={t.pageTitle} subtitle={t.pageSub} lang={lang}>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-end gap-2">
           <select
