@@ -18,16 +18,140 @@ import RekhaLogo from "./RekhaLogo";
 
 const API = "http://localhost:8000";
 
+const SIDEBAR_COPY = {
+  en: {
+    tagline: "Lakshman Rekha for your money",
+    overview: "Overview",
+    check: "Payment Check",
+    demo: "Demo Centre",
+    intel: "Intelligence Lab",
+    cases: "Investigation Queue",
+    checkout: "Merchant Checkout",
+    emergency: "Emergency Help (1930)",
+    report: "Report Scam",
+    footer: "Simulated bank. Synthetic data.",
+    apiOk: "API Operational",
+    apiOffline: "API Offline",
+    apiChecking: "Checking...",
+  },
+  hi: {
+    tagline: "आपके पैसों के लिए लक्ष्मण रेखा",
+    overview: "मुख्य पृष्ठ",
+    check: "पेमेंट जांच",
+    demo: "डेमो केंद्र",
+    intel: "इंटेलिजेंस लैब",
+    cases: "जांच कतार",
+    checkout: "मर्चेंट चेकआउट",
+    emergency: "आपातकालीन मदद (1930)",
+    report: "स्कैम रिपोर्ट करें",
+    footer: "सिम्युलेटेड बैंक। सिंथेटिक डेटा।",
+    apiOk: "API चालू है",
+    apiOffline: "API बंद है",
+    apiChecking: "जांच हो रही है...",
+  },
+  bn: {
+    tagline: "আপনার টাকার জন্য লক্ষ্মণ রেখা",
+    overview: "ওভারভিউ",
+    check: "পেমেন্ট চেক",
+    demo: "ডেমো সেন্টার",
+    intel: "ইন্টেলিজেন্স ল্যাব",
+    cases: "তদন্তের তালিকা",
+    checkout: "মার্চেন্ট চেকআউট",
+    emergency: "জরুরি সাহায্য (1930)",
+    report: "স্ক্যাম রিপোর্ট করুন",
+    footer: "সিমুলেটেড ব্যাংক। সিন্থেটিক ডেটা।",
+    apiOk: "API সচল",
+    apiOffline: "API বন্ধ",
+    apiChecking: "যাচাই হচ্ছে...",
+  },
+  ta: {
+    tagline: "உங்கள் பணத்திற்கான லட்சுமண ரேகை",
+    overview: "மேலோட்டம்",
+    check: "கட்டணச் சரிபார்ப்பு",
+    demo: "டெமோ மையம்",
+    intel: "நுண்ணறிவு ஆய்வகம்",
+    cases: "விசாரணை வரிசை",
+    checkout: "வணிகர் செக்அவுட்",
+    emergency: "அவசர உதவி (1930)",
+    report: "மோசடி புகார்",
+    footer: "உருவகப்படுத்தப்பட்ட வங்கி. செயற்கை தரவு.",
+    apiOk: "API இயங்குகிறது",
+    apiOffline: "API நிறுத்தம்",
+    apiChecking: "சரிபார்க்கிறது...",
+  },
+  te: {
+    tagline: "మీ డబ్బుకు లక్ష్మణ రేఖ",
+    overview: "అవలోకనం",
+    check: "చెల్లింపు తనిఖీ",
+    demo: "డెమో సెంటర్",
+    intel: "ఇంటెలిజెన్స్ ల్యాబ్",
+    cases: "విచారణ క్యూ",
+    checkout: "మర్చంట్ చెక్‌అవుట్",
+    emergency: "అత్యవసర సహాయం (1930)",
+    report: "స్కామ్ రిపోర్ట్",
+    footer: "సిమ్యులేటెడ్ బ్యాంక్. సింథటిక్ డేటా.",
+    apiOk: "API పనిచేస్తోంది",
+    apiOffline: "API ఆఫ్‌లైన్",
+    apiChecking: "తనిఖీ చేస్తోంది...",
+  },
+  gu: {
+    tagline: "તમારા પૈસા માટે લક્ષ્મણ રેખા",
+    overview: "ઝાંખી",
+    check: "ચૂકવણી તપાસ",
+    demo: "ડેમો સેન્ટર",
+    intel: "ઇન્ટેલિજન્સ લેબ",
+    cases: "તપાસ કતાર",
+    checkout: "મર્ચન્ટ ચેકઆઉટ",
+    emergency: "કટોકટી મદદ (1930)",
+    report: "સ્કેમ રિપોર્ટ કરો",
+    footer: "સિમ્યુલેટેડ બેંક. સિન્થેટિક ડેટા.",
+    apiOk: "API ચાલુ છે",
+    apiOffline: "API બંધ છે",
+    apiChecking: "તપાસ ચાલુ છે...",
+  },
+  kn: {
+    tagline: "ನಿಮ್ಮ ಹಣಕ್ಕೆ ಲಕ್ಷ್ಮಣ ರೇಖೆ",
+    overview: "ಅವಲೋಕನ",
+    check: "ಪಾವತಿ ಪರಿಶೀಲನೆ",
+    demo: "ಡೆಮೊ ಕೇಂದ್ರ",
+    intel: "ಇಂಟೆಲಿಜೆನ್ಸ್ ಲ್ಯಾಬ್",
+    cases: "ತನಿಖಾ ಸರತಿ",
+    checkout: "ವ್ಯಾಪಾರಿ ಚೆಕ್‌ಔಟ್",
+    emergency: "ತುರ್ತು ಸಹಾಯ (1930)",
+    report: "ವಂಚನೆ ವರದಿ",
+    footer: "ಸಿಮ್ಯುಲೇಟೆಡ್ ಬ್ಯಾಂಕ್. ಸಿಂಥೆಟಿಕ್ ಡೇಟಾ.",
+    apiOk: "API ಚಾಲನೆಯಲ್ಲಿದೆ",
+    apiOffline: "API ಆಫ್‌ಲೈನ್",
+    apiChecking: "ಪರಿಶೀಲಿಸುತ್ತಿದೆ...",
+  },
+  mr: {
+    tagline: "तुमच्या पैशांसाठी लक्ष्मण रेषा",
+    overview: "आढावा",
+    check: "पेमेंट तपासणी",
+    demo: "डेमो केंद्र",
+    intel: "इंटेलिजन्स लॅब",
+    cases: "चौकशी रांग",
+    checkout: "मर्चंट चेकआउट",
+    emergency: "आपत्कालीन मदत (1930)",
+    report: "फसवणूक नोंदवा",
+    footer: "सिम्युलेटेड बँक. सिंथेटिक डेटा.",
+    apiOk: "API सुरू आहे",
+    apiOffline: "API बंद आहे",
+    apiChecking: "तपासत आहे...",
+  },
+};
+
 const NAV = [
-  { to: "/", label: "Overview", hi: "मुख्य पृष्ठ", icon: ShieldCheck },
-  { to: "/check", label: "Payment Check", hi: "पेमेंट जांच", icon: ShieldCheck },
-  { to: "/demo", label: "Demo Centre", hi: "डेमो केंद्र", icon: PlayCircle },
-  { to: "/intelligence", label: "Intelligence Lab", hi: "इंटेलिजेंस लैब", icon: BrainCircuit },
-  { to: "/cases", label: "Investigation Queue", hi: "जांच कतार", icon: FolderSearch },
-  { to: "/checkout", label: "Merchant Checkout", hi: "मर्चेंट चेकआउट", icon: ShieldCheck },
+  { to: "/", key: "overview", icon: ShieldCheck },
+  { to: "/check", key: "check", icon: ShieldCheck },
+  { to: "/demo", key: "demo", icon: PlayCircle },
+  { to: "/intelligence", key: "intel", icon: BrainCircuit },
+  { to: "/cases", key: "cases", icon: FolderSearch },
+  { to: "/checkout", key: "checkout", icon: ShieldCheck },
 ];
 
 export default function SidebarLayout({ title, subtitle, lang = "en", children }) {
+  const s = SIDEBAR_COPY[lang] || SIDEBAR_COPY.en;
   const [collapsed, setCollapsed] = useState(false);
   const [sosOpen, setSosOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -73,7 +197,7 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
       </div>
       {mobileMenu && (
         <nav className="md:hidden bg-white border-b border-[#151A2D]/10 px-4 py-2 space-y-1">
-          {NAV.map(({ to, label, hi, icon: Icon }) => (
+          {NAV.map(({ to, key, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -86,7 +210,7 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
               }
             >
               <Icon className="w-4 h-4 shrink-0" />
-              <span>{lang === "hi" ? hi : label}</span>
+              <span>{s[key]}</span>
             </NavLink>
           ))}
         </nav>
@@ -107,7 +231,7 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
                     REKHA
                   </div>
                   <div className="text-[11px] text-[#475569] leading-tight">
-                    {lang === "hi" ? "आपके पैसों के लिए लक्ष्मण रेखा" : "Lakshman Rekha for your money"}
+                    {s.tagline}
                   </div>
                 </div>
               </div>
@@ -122,7 +246,7 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
           </div>
 
           <nav className="space-y-1">
-            {NAV.map(({ to, label, hi, icon: Icon }) => (
+            {NAV.map(({ to, key, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -136,7 +260,7 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
                 }
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                {!collapsed && <span>{lang === "hi" ? hi : label}</span>}
+                {!collapsed && <span>{s[key]}</span>}
               </NavLink>
             ))}
           </nav>
@@ -146,7 +270,7 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
             className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-bold cursor-pointer"
           >
             <AlertOctagon className="w-4 h-4 shrink-0" />
-            {!collapsed && <span>{lang === "hi" ? "आपातकालीन मदद (1930)" : "Emergency Help (1930)"}</span>}
+            {!collapsed && <span>{s.emergency}</span>}
           </button>
           <button
             type="button"
@@ -157,7 +281,7 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
             className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-[#B91C1C]/30 bg-white hover:bg-[#FEF2F2] text-[#B91C1C] text-xs font-semibold cursor-pointer"
           >
             <Flag className="w-4 h-4 shrink-0" />
-            {!collapsed && <span>{lang === "hi" ? "स्कैम रिपोर्ट करें" : "Report Scam"}</span>}
+            {!collapsed && <span>{s.report}</span>}
           </button>
 
           {reportOpen && (
@@ -348,7 +472,7 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
         </div>
 
         <div className="p-4 border-t border-[#0F172A]/10 text-xs text-[#475569]">
-          {!collapsed && (lang === "hi" ? "सिम्युलेटेड बैंक। सिंथेटिक डेटा।" : "Simulated bank. Synthetic data.")}
+          {!collapsed && s.footer}
         </div>
       </aside>
 
@@ -360,12 +484,10 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
             <h1 className="text-xl md:text-2xl font-bold tracking-tight">{title}</h1>
             {subtitle && <p className="text-xs md:text-sm text-[#475569]">{subtitle}</p>}
           </div>
-          {title !== "Check before you pay" && title !== "भुगतान से पहले जांचें" && (
-            <div className="flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-full bg-[#F8FAFC] border border-[#0F172A]/10">
-              <Activity className={`w-3.5 h-3.5 ${healthy ? "text-[#15803D]" : "text-[#B91C1C]"}`} />
-              <span>{healthy === null ? "Checking..." : healthy ? "API Operational" : "API Offline"}</span>
-            </div>
-          )}
+          <div className="flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-full bg-[#F8FAFC] border border-[#0F172A]/10">
+            <Activity className={`w-3.5 h-3.5 ${healthy ? "text-[#15803D]" : "text-[#B91C1C]"}`} />
+            <span>{healthy === null ? s.apiChecking : healthy ? s.apiOk : s.apiOffline}</span>
+          </div>
         </header>
 
         <main className="flex-1 p-6 max-w-7xl w-full mx-auto">{children}</main>
@@ -373,7 +495,7 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
 
       {/* Mobile Bottom Navigation */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-[#151A2D]/15 flex justify-around py-2 px-1 z-40">
-        {NAV.map(({ to, label, icon: Icon }) => (
+        {NAV.map(({ to, key, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
@@ -385,7 +507,7 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
             }
           >
             <Icon className="w-4 h-4" />
-            <span>{label.split(" ")[0]}</span>
+            <span>{s[key].split(" ")[0]}</span>
           </NavLink>
         ))}
       </nav>
