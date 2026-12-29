@@ -1,6 +1,9 @@
 """Evaluate REKHA on 50 independent synthetic scenarios (25 scam, 25 genuine)."""
 
+import json
+import math
 import sys
+from time import perf_counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -59,27 +62,56 @@ def build_scenarios() -> list[tuple[str, bool, Layer1Request, list[SequenceEvent
     return scenarios
 
 
-def main() -> None:
-    tp = fp = tn = fn = 0
-    for name, is_scam, l1_req, l2_events in build_scenarios():
-        r1 = assess_layer1(l1_req)
-        r2 = assess_layer2(Layer2Request(events=l2_events))
-        _, level, _ = fuse_layers(r1.risk_score, r2.risk_score)
-        flagged = level != "LOW" or l1_req.active_unknown_call
-        if is_scam and flagged:
-            tp += 1
-        elif is_scam and not flagged:
-            fn += 1
-        elif not is_scam and flagged:
-            fp += 1
-        else:
-            tn += 1
+def compare_scenarios():
+    summaries = {}
+    for mode in ("payment_only", "payment_and_timeline"):
+        latency_ms = []
+        early_hours = []
+        counts = dict(tp=0, fp=0, tn=0, fn=0)
+        legitimate_flags = {}
+        for name, is_scam, payment, events in build_scenarios():
+            started = perf_counter()
+            payment_result = assess_layer1(payment)
+            payment_level = payment_result.risk_level
+            if mode == "payment_and_timeline":
+                result = assess_layer2(Layer2Request(events=events))
+                payment_level = fuse_layers(payment_result.risk_score, result.risk_score)[1]
+            latency_ms.append((perf_counter() - started) * 1000)
+            flagged = payment_level != "LOW" or payment.active_unknown_call
+            counts["tp" if is_scam and flagged else "fn" if is_scam else "fp" if flagged else "tn"] += 1
+            if not is_scam:
+                group = name.rsplit("_", 1)[0]
+                bucket = legitimate_flags.setdefault(group, {"flagged": 0, "total": 0})
+                bucket["flagged"] += int(flagged)
+                bucket["total"] += 1
+            if is_scam and mode == "payment_and_timeline":
+                for hours in sorted({event.hours_ago for event in events if event.hours_ago > 0}, reverse=True):
+                    visible = [SequenceEvent(event_type=event.event_type, hours_ago=event.hours_ago - hours)
+                               for event in events if event.hours_ago >= hours]
+                    result = assess_layer2(Layer2Request(events=visible))
+                    if result.risk_level != "LOW":
+                        early_hours.append(hours)
+                        break
+        sorted_ms = sorted(latency_ms)
+        summaries[mode] = {
+            **counts,
+            "false_positive_rate": counts["fp"] / (counts["fp"] + counts["tn"]),
+            "legitimate_flags": legitimate_flags,
+            "detected_before_attempt": len(early_hours),
+            "hours_before_attempt": sorted(early_hours),
+            "p95_scoring_ms": round(sorted_ms[math.ceil(.95 * len(sorted_ms)) - 1], 4),
+        }
+    return {
+        "synthetic": True,
+        "scenarios": 50,
+        "latency_scope": "In-process payment-time scoring; excludes network and storage.",
+        "lead_time_scope": "Timeline-only flags observed at simulated bank event times before the payment attempt.",
+        "comparison": summaries,
+    }
 
-    precision = tp / (tp + fp) if (tp + fp) else 0.0
-    recall = tp / (tp + fn) if (tp + fn) else 0.0
-    fpr = fp / (fp + tn) if (fp + tn) else 0.0
-    print(f"50-Scenario Evaluation: TP={tp}, FP={fp}, TN={tn}, FN={fn}")
-    print(f"Precision={precision:.1%}, Recall={recall:.1%}, False Positive Rate={fpr:.1%}")
+
+def main() -> None:
+    print(json.dumps(compare_scenarios(), indent=2))
 
 
 if __name__ == "__main__":

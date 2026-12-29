@@ -1,4 +1,5 @@
 import { useState } from "react";
+import LiveCheckout from "./LiveCheckout";
 import SidebarLayout from "../components/SidebarLayout";
 import { ShieldCheck, AlertTriangle, ShieldAlert, ShoppingBag } from "lucide-react";
 
@@ -60,10 +61,12 @@ export default function MerchantCheckout() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
+  const [paused, setPaused] = useState(false);
 
   const applyPreset = (key) => {
     const p = PRESETS[key];
     setPreset(key);
+    setPaused(false);
     setPayee(p.payee_upi_id);
     setAmount(String(p.amount));
     setResult(null);
@@ -72,6 +75,7 @@ export default function MerchantCheckout() {
 
   const handlePay = async (e) => {
     e.preventDefault();
+    if (paused || loading) return;
     setLoading(true);
     setError("");
     setResult(null);
@@ -126,6 +130,7 @@ export default function MerchantCheckout() {
       title="Merchant Checkout"
       subtitle="Partner checkout integration calling /v1/assess (Allow, Warn, or Hold)."
     >
+      <LiveCheckout />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <form onSubmit={handlePay} className="bg-white rounded-xl border border-[#151A2D]/10 p-6 space-y-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
@@ -181,7 +186,7 @@ export default function MerchantCheckout() {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || paused}
             className="w-full py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1e40af] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
           >
             {loading ? "Assessing via /v1/assess..." : "Pay Now (Assess with REKHA)"}
@@ -229,11 +234,24 @@ export default function MerchantCheckout() {
                 </span>{" "}
                 · Risk Level: <span className="font-semibold">{result.risk_level}</span>
               </p>
+              {decision !== "ALLOW" && (
+                <div className="space-y-2 text-sm">
+                  <p><strong>Next step.</strong> {decision === "HOLD"
+                    ? "Leave this simulated checkout on hold and contact your bank through its official app."
+                    : "Confirm the merchant and amount using the original order before continuing."}</p>
+                  {paused ? (
+                    <p role="status" className="font-semibold">Simulated checkout paused. Choose a preset to start a new assessment.</p>
+                  ) : (
+                    <button type="button" onClick={() => setPaused(true)}
+                      className="rounded-lg bg-slate-900 px-3 py-2 font-semibold text-white">Pause checkout</button>
+                  )}
+                </div>
+              )}
               {(() => {
                 const reasons = [];
                 const l2Events = result.layer2?.triggered_events || [];
                 for (const ev of l2Events) {
-                  reasons.push(EVENT_COPY[ev] || ev);
+                  reasons.push("Simulated bank event · " + (EVENT_COPY[ev] || ev));
                 }
                 const l1Reasons = result.layer1?.reasons || [];
                 for (const r of l1Reasons) {

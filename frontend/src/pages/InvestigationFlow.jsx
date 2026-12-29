@@ -1,3 +1,4 @@
+import ReportDestinations from "./ReportDestinations";
 import { useEffect, useState } from "react";
 import { Search, ShieldCheck, AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
 import SidebarLayout from "../components/SidebarLayout";
@@ -192,6 +193,8 @@ export default function InvestigationFlow() {
             + Simulate Flagged Transaction
           </button>
         </div>
+
+        <ReportDestinations key={token} token={token} />
 
         {/* 5 Live KPI Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">

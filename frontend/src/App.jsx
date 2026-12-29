@@ -5,6 +5,7 @@ import { GuardianPage } from "./pages/OpsPages";
 import IntelligenceLab from "./pages/IntelligenceLab";
 import InvestigationFlow from "./pages/InvestigationFlow";
 import MerchantCheckout from "./pages/MerchantCheckout";
+import LakshmanBank from "./pages/LakshmanBank";
 import PublicHome from "./pages/PublicHome";
 
 export default function App() {
@@ -18,6 +19,7 @@ export default function App() {
         <Route path="/demo" element={<DemoPage />} />
         <Route path="/intelligence" element={<IntelligenceLab />} />
         <Route path="/cases" element={<InvestigationFlow />} />
+        <Route path="/lakshman" element={<LakshmanBank />} />
         <Route path="/checkout" element={<MerchantCheckout />} />
       </Routes>
     </BrowserRouter>

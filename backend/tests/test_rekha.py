@@ -667,6 +667,9 @@ def test_payment_check_reads_server_bank_feed():
         ).json()
         assert res["dont_pay_yet"] is True
         assert "FD_LIQUIDATION" in res["reason_codes"]
+        assert res["bank_context"] == "simulated"
+        assert res["verification"] == "bank"
+        assert {"code": "FD_LIQUIDATION", "source": "simulated_bank_feed"} in res["evidence"]
 
         other_tok = create_sandbox_token("other_payer", "payer")
         other_res = client.post(
@@ -683,6 +686,8 @@ def test_payment_check_reads_server_bank_feed():
             },
         ).json()
         assert other_res["dont_pay_yet"] is False
+        assert other_res["bank_context"] == "unavailable"
+        assert other_res["verification"] is None
 
         client.post("/api/bank-feed/clear", headers=adm_hdr)
         clean = client.post(
@@ -727,6 +732,8 @@ def test_payment_check_collect_request_warns_money_leaves():
     assert data["dont_pay_yet"] is True
     assert data["risk_level"] != "LOW"
     assert "SUSPICIOUS_COLLECT" in data["reason_codes"]
+    assert data["verification"] == "collect"
+    assert {"code": "SUSPICIOUS_COLLECT", "source": "payment_input"} in data["evidence"]
 
 
 def test_hindi_collect_request_logs_lang_and_reason_codes():
@@ -828,27 +835,34 @@ def test_per_user_payee_history_updates_median_and_known_payee():
 def test_community_flagged_upi_after_two_reports():
     from fastapi.testclient import TestClient
     from main import app
+    from rekha_engine.auth import create_sandbox_token
 
     client = TestClient(app)
     upi = "community.scam@ybl"
-    assert client.post("/api/reports", json={"upi_id": upi, "scam_type": "Other"}).status_code == 200
-    assert client.post("/api/reports", json={"upi_id": upi, "scam_type": "Fake Collect Request"}).status_code == 200
 
-    res = client.post(
-        "/api/checks",
-        json={
-            "transaction_type": "PAY",
-            "payee_upi_id": upi,
-            "amount": 500,
-            "is_new_beneficiary": False,
-            "active_unknown_call": False,
-            "told_keep_secret": False,
-            "asked_screen_share": False,
-        },
-    ).json()
-    assert res["dont_pay_yet"] is True
-    assert res["risk_level"] in ("HIGH", "CRITICAL")
-    assert "COMMUNITY_FLAGGED" in res["reason_codes"]
+    def headers(name, role="payer"):
+        return {"Authorization": f"Bearer {create_sandbox_token(name, role)}"}
+
+    destination = {"upi_id": upi}
+    payment = {"transaction_type": "PAY", "payee_upi_id": upi, "amount": 500}
+    assert client.post("/api/reports", json=destination).status_code == 200
+    first = client.post("/api/reports", json=destination, headers=headers("reporter1")).json()
+    duplicate = client.post("/api/reports", json=destination, headers=headers("reporter1")).json()
+    assert duplicate == {"status": "duplicate", "report_id": first["report_id"]}
+    assert "COMMUNITY_FLAGGED" not in client.post("/api/checks", json=payment).json()["reason_codes"]
+    assert client.post("/api/reports", json=destination, headers=headers("reporter2")).status_code == 200
+    result = client.post("/api/checks", json=payment).json()
+    assert result["dont_pay_yet"] and result["risk_level"] == "LOW"
+    assert "COMMUNITY_FLAGGED" in result["reason_codes"]
+
+    review = "/api/reports/" + first["report_id"] + "/review"
+    assert client.post(review, headers=headers("reporter1"), json={"evidence_checked": True}).status_code == 403
+    reviewer = headers("report_reviewer", "bank_reviewer")
+    assert client.post(review, headers=reviewer, json={"evidence_checked": True}).status_code == 200
+    groups = client.get("/api/report-destinations", headers=reviewer).json()
+    group = next(group for group in groups if group["upi_id"] == upi)
+    assert group["distinct_accounts"] == 2 and group["anonymous_count"] == 1
+    assert any(report["review_status"] == "EVIDENCE_CHECKED" for report in group["reports"])
 
     # Coached 24h+ advance declaration with 4 coercion events (including tamper floor)
     coached_decl = client.post(
@@ -877,3 +891,36 @@ def test_community_flagged_upi_after_two_reports():
     ).json()
     assert coached_decl["fused_score"] >= 80
     assert coached_decl["risk_level"] == "CRITICAL"
+
+def test_live_checkout_reassesses_and_checks_current_revision(monkeypatch):
+    import main
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setattr(main, "DEMO_MODE", True)
+    client = TestClient(main.app)
+    headers = {"X-API-Key": "pk_sandbox_bank_alpha"}
+    for coercion, expected_score in ((True, 55), (False, 35)):
+        events = [{"event_type": "NEW_BENEFICIARY", "hours_ago": 24}]
+        if coercion:
+            events.append({"event_type": "FD_LIQUIDATION", "hours_ago": 36})
+        response = client.post("/v1/demo/checkouts", headers=headers, json={
+            "layer1": {"transaction_type": "PAY", "amount": 50000, "payee_upi_id": "merchant@test"},
+            "layer2": {"events": events},
+        })
+        assert response.status_code == 200
+        initial = response.json()
+        assert initial["result"]["risk_level"] == "LOW"
+        path = "/v1/demo/checkouts/" + initial["checkout_id"]
+        assert client.get(path).status_code in (401, 403)
+        assert client.post(path + "/limit-increase", headers=headers).json() == {"revision": 1}
+        assert client.post(path + "/limit-increase", headers=headers).json() == {"revision": 1}
+        updated = client.get(path, headers=headers).json()
+        assert updated["result"]["fused_score"] == expected_score
+        assert client.post(path + "/confirm", headers=headers, json={"revision": 0}).status_code == 409
+        assert client.post(path + "/confirm", headers=headers, json={"revision": 1}).status_code == 409
+        decision = client.post(path + "/confirm", headers=headers, json={
+            "revision": 1, "independently_verified": True,
+        })
+        assert decision.status_code == (409 if coercion else 200)
+        if not coercion:
+            assert decision.json()["confirmed"]

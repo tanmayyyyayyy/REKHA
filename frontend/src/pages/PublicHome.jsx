@@ -79,6 +79,7 @@ export default function PublicHome() {
         </p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
           <Link to="/demo" style={{ padding: "15px 28px", borderRadius: "12px", background: "#1D4ED8", color: "#ffffff", fontWeight: "600", textDecoration: "none" }}>{hi ? "डेमो देखें" : "Watch Demo"}</Link>
+          <Link to="/lakshman" style={{ padding: "14px 28px", borderRadius: "12px", border: "1px solid #155E4F", background: "#155E4F", color: "#FFFFFF", fontWeight: "600", textDecoration: "none" }}>{hi ? "लक्ष्मण बैंक नेटबैंकिंग खोलें" : "Open Lakshman Bank netbanking"}</Link>
           <Link to="/check" style={{ padding: "14px 28px", borderRadius: "12px", border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F172A", fontWeight: "600", textDecoration: "none" }}>{hi ? "पेमेंट जांचें" : "Check a Payment"}</Link>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "10px" }}>

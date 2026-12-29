@@ -7,6 +7,7 @@ import os
 import time
 import uuid
 from dataclasses import asdict
+from threading import Lock
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
@@ -26,6 +27,7 @@ from rekha_engine.auth import (
     verify_token,
 )
 from rekha_engine.db import Base, InvestigationCaseRow, PaymentCheckRow, SessionLocal, UserRow, engine
+from rekha_engine.lakshman import bank_router
 from rekha_engine.layer1 import Layer1Request, TransactionType, assess_layer1
 from rekha_engine.layer2 import (
     Layer2Request,
@@ -39,6 +41,7 @@ from rekha_engine.ml_shadow import run_shadow_evaluation
 from rekha_engine.benchmark import run_ablation, run_benchmark
 from rekha_engine.coercion_dna import counterfactual_explanations
 from rekha_engine.scam_graph import build_scam_graph
+from rekha_engine.payment_context import payment_context
 from rekha_engine.partner import (
     PartnerContext,
     check_idempotency,
@@ -91,34 +94,92 @@ scam_reports: list[dict[str, Any]] = []
 
 
 class ScamReportPayload(BaseModel):
-    phone_number: str = ""
-    upi_id: str = ""
-    scam_type: str = "Digital Arrest / Impersonation Call"
-    notes: str = ""
+    phone_number: str = Field(default="", max_length=32)
+    upi_id: str = Field(default="", max_length=100)
+    scam_type: str = Field(default="Digital Arrest / Impersonation Call", max_length=100)
+    notes: str = Field(default="", max_length=1000)
+
+
+report_lock = Lock()
+REPORT_AGE_SECONDS = 30 * 24 * 60 * 60
+
+
+def recent_destination_reports(upi_id: str) -> list[dict[str, Any]]:
+    cutoff = time.time() - REPORT_AGE_SECONDS
+    with report_lock:
+        return [report.copy() for report in scam_reports if report["upi_id"] == upi_id
+                and report.get("received_at", 0) >= cutoff]
 
 
 @app.post("/api/reports")
-def submit_scam_report(payload: ScamReportPayload) -> dict[str, Any]:
+def submit_scam_report(payload: ScamReportPayload,
+                       authorization: str | None = Header(default=None)) -> dict[str, Any]:
     phone = payload.phone_number.strip()
-    upi = payload.upi_id.strip()
+    upi = payload.upi_id.strip().lower()
     if not phone and not upi:
         raise HTTPException(status_code=400, detail="Provide at least a phone number or UPI ID")
-    report_id = f"rpt_{uuid.uuid4().hex[:8]}"
-    record = {
-        "report_id": report_id,
-        "phone_number": phone,
-        "upi_id": upi,
-        "scam_type": payload.scam_type.strip() or "Other",
-        "notes": payload.notes.strip(),
-    }
-    scam_reports.append(record)
-    ledger.append("SCAM_REPORT", record)
-    return {"report_id": report_id, "status": "recorded"}
+    reporter = get_current_user(authorization) if authorization else None
+    reporter_key = pseudonymize_uid(reporter.uid) if reporter else None
+    with report_lock:
+        cutoff = time.time() - REPORT_AGE_SECONDS
+        duplicate = next((report for report in scam_reports if reporter_key and upi
+                          and report.get("reporter_key") == reporter_key and report["upi_id"] == upi
+                          and report.get("received_at", 0) >= cutoff), None)
+        if duplicate:
+            return {"report_id": duplicate["report_id"], "status": "duplicate"}
+        record = {
+            "report_id": f"rpt_{uuid.uuid4().hex[:8]}",
+            "phone_number": phone, "upi_id": upi,
+            "scam_type": payload.scam_type.strip() or "Other", "notes": payload.notes.strip(),
+            "reporter_key": reporter_key, "received_at": time.time(), "review_status": "UNREVIEWED",
+        }
+        scam_reports.append(record)
+    ledger.append("SCAM_REPORT", {"report_id": record["report_id"], "identified_reporter": bool(reporter_key)})
+    return {"report_id": record["report_id"], "status": "recorded"}
 
 
 @app.get("/api/reports")
 def list_scam_reports(user: AuthUser = Depends(require_role("admin", "bank_reviewer"))) -> list[dict[str, Any]]:
-    return list(reversed(scam_reports))
+    with report_lock:
+        return [{key: value for key, value in report.items() if key != "reporter_key"}
+                for report in reversed(scam_reports)]
+
+
+class ReportReview(BaseModel):
+    evidence_checked: bool
+
+
+@app.post("/api/reports/{report_id}/review")
+def review_scam_report(report_id: str, body: ReportReview,
+                       user: AuthUser = Depends(require_role("admin", "bank_reviewer"))) -> dict[str, str]:
+    with report_lock:
+        report = next((report for report in scam_reports if report["report_id"] == report_id), None)
+        if report is None:
+            raise HTTPException(404, "Report not found")
+        status = "EVIDENCE_CHECKED" if body.evidence_checked else "UNREVIEWED"
+        report["review_status"] = status
+        ledger.append("SCAM_REPORT_REVIEWED", {"report_id": report_id, "review_status": status})
+    return {"status": status}
+
+
+@app.get("/api/report-destinations")
+def report_destinations(user: AuthUser = Depends(require_role("admin", "bank_reviewer"))) -> list[dict[str, Any]]:
+    with report_lock:
+        destinations = {report["upi_id"] for report in scam_reports if report["upi_id"]}
+    groups = []
+    for upi in sorted(destinations):
+        reports = recent_destination_reports(upi)
+        accounts = {report["reporter_key"] for report in reports if report["reporter_key"]}
+        if reports:
+            groups.append({
+                "upi_id": upi, "distinct_accounts": len(accounts),
+                "anonymous_count": sum(report["reporter_key"] is None for report in reports),
+                "reports": [{key: report[key] for key in ("report_id", "scam_type", "received_at", "review_status", "notes")}
+                            for report in reports],
+            })
+    return sorted(groups, key=lambda group: -group["distinct_accounts"])
+
+
 guardian_links: dict[str, dict[str, Any]] = {}  # payer_uid -> {guardian_uid, status}
 bank_holds: dict[str, dict[str, Any]] = {}
 partner_records: dict[str, list[dict[str, Any]]] = {}
@@ -436,6 +497,11 @@ def api_assess_fused(payload: FusedPayload) -> dict[str, Any]:
     return result
 
 
+app.include_router(bank_router(
+    lambda: DEMO_MODE, lambda payload: api_assess_fused(FusedPayload.model_validate(payload))
+))
+
+
 @app.post("/api/decision")
 def api_record_decision(payload: DecisionPayload) -> dict[str, Any]:
     if payload.action == "GUARDIAN_APPROVE" and payload.risk_level == "CRITICAL":
@@ -517,6 +583,82 @@ def v1_partner_assess(
     partner_records.setdefault(partner.partner_id, []).append(res)
     save_idempotency(partner.partner_id, idempotency_key, res)
     return res
+
+
+# Simulated, expiring checkout attempts. IDs are unguessable capabilities.
+checkout_attempts: dict[str, dict[str, Any]] = {}
+checkout_lock = Lock()
+
+
+class CheckoutConfirmation(BaseModel):
+    revision: int
+    independently_verified: bool = False
+
+
+def get_checkout(checkout_id: str, partner: PartnerContext) -> dict[str, Any]:
+    attempt = checkout_attempts.get(checkout_id)
+    if (not DEMO_MODE or not attempt or attempt["partner"] != partner.partner_id
+            or attempt["expires"] <= time.monotonic()):
+        raise HTTPException(404, "Demo checkout unavailable or expired")
+    return attempt
+
+
+@app.post("/v1/demo/checkouts")
+def start_checkout(payload: FusedPayload, partner: PartnerContext = Depends(get_partner)):
+    if not DEMO_MODE:
+        raise HTTPException(404, "Demo checkout is disabled")
+    with checkout_lock:
+        now = time.monotonic()
+        for key in list(checkout_attempts):
+            if checkout_attempts[key]["expires"] <= now:
+                del checkout_attempts[key]
+        if len(checkout_attempts) >= 128:
+            raise HTTPException(429, "Too many demo checkouts")
+        checkout_id = uuid.uuid4().hex
+        snapshot = {"checkout_id": checkout_id, "revision": 0,
+                    "result": api_assess_fused(payload), "confirmed": False}
+        checkout_attempts[checkout_id] = {"payload": payload, "partner": partner.partner_id,
+                                         "expires": now + 600, "snapshot": snapshot}
+        return snapshot.copy()
+
+
+@app.get("/v1/demo/checkouts/{checkout_id}")
+def read_checkout(checkout_id: str, partner: PartnerContext = Depends(get_partner)):
+    with checkout_lock:
+        return get_checkout(checkout_id, partner)["snapshot"].copy()
+
+
+@app.post("/v1/demo/checkouts/{checkout_id}/limit-increase")
+def checkout_limit_increase(checkout_id: str, partner: PartnerContext = Depends(get_partner)):
+    with checkout_lock:
+        attempt = get_checkout(checkout_id, partner)
+        snapshot = attempt["snapshot"]
+        if snapshot["confirmed"]:
+            raise HTTPException(409, "Checkout is already complete")
+        payload = attempt["payload"]
+        if not any(event.event_type == "LIMIT_INCREASE" for event in payload.layer2.events):
+            data = payload.model_dump()
+            data["layer2"]["events"].append({"event_type": "LIMIT_INCREASE", "hours_ago": 0})
+            updated = FusedPayload.model_validate(data)
+            snapshot.update(result=api_assess_fused(updated), revision=snapshot["revision"] + 1)
+            attempt["payload"] = updated
+        return {"revision": snapshot["revision"]}
+
+
+@app.post("/v1/demo/checkouts/{checkout_id}/confirm")
+def confirm_checkout(checkout_id: str, body: CheckoutConfirmation,
+                     partner: PartnerContext = Depends(get_partner)):
+    with checkout_lock:
+        snapshot = get_checkout(checkout_id, partner)["snapshot"]
+        if body.revision != snapshot["revision"]:
+            raise HTTPException(409, "Risk changed. Review the updated decision.")
+        result = snapshot["result"]
+        if result.get("hold_id") or result["risk_level"] in {"HIGH", "CRITICAL"}:
+            raise HTTPException(409, "Simulated checkout is held for review")
+        if result["risk_level"] == "MEDIUM" and not body.independently_verified:
+            raise HTTPException(409, "Independent verification is required")
+        snapshot["confirmed"] = True
+        return snapshot.copy()
 
 
 @app.get("/v1/records")
@@ -846,9 +988,14 @@ def clear_simulated_bank_feed(user: AuthUser = Depends(require_role("admin"))) -
     return {"loaded": 0, "events": []}
 
 
+class PaymentCheckPayload(Layer1Payload):
+    request_message: str = Field(default="", max_length=2000)
+    invoice_payee: str = Field(default="", max_length=100)
+
+
 @app.post("/api/checks")
 def create_payment_check(
-    payload: Layer1Payload,
+    payload: PaymentCheckPayload,
     authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
     """Run Layer 1 + server-side 72h bank-feed Layer 2 check before user pays."""
@@ -858,7 +1005,7 @@ def create_payment_check(
             uid = get_current_user(authorization).uid
         except Exception:
             uid = "anon"
-    l1_data = payload.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events", "lang"})
+    l1_data = payload.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events", "lang", "request_message", "invoice_payee"})
     payee_history_used = False
     if uid != "anon":
         with SessionLocal() as db:
@@ -899,16 +1046,15 @@ def create_payment_check(
     )
     dont_pay_yet = (final_level != "LOW") or self_reported_yes
     current_upi_lower = (res.payee_upi_id or "").strip().lower()
-    report_count = (
-        sum(1 for r in scam_reports if (r.get("upi_id") or "").strip().lower() == current_upi_lower)
-        if current_upi_lower
-        else 0
-    )
-    if report_count >= 2:
+    report_count = len({report["reporter_key"] for report in recent_destination_reports(current_upi_lower)
+                        if current_upi_lower and report["reporter_key"]})
+    try:
+        context = payment_context(payload.request_message, payload.invoice_payee, res.payee_upi_id,
+                                  res.transaction_type, payload.qr_link)
+    except ValueError as problem:
+        raise HTTPException(422, str(problem)) from problem
+    if report_count >= 2 or context:
         dont_pay_yet = True
-        if final_level in ("LOW", "MEDIUM"):
-            final_level = "HIGH"
-            final_score = max(final_score, 65)
     check_id = f"chk_{uuid.uuid4().hex[:8]}"
     check_owners[check_id] = uid
 
@@ -958,6 +1104,38 @@ def create_payment_check(
     if report_count >= 2 and "COMMUNITY_FLAGGED" not in reason_codes:
         reason_codes.append("COMMUNITY_FLAGGED")
 
+    reason_codes.extend(context)
+    bank_types = {
+        event.event_type for event in feed_events[:len(user_feed)]
+        if 0 <= event.hours_ago < 72
+    }
+    evidence = [
+        {"code": code, **context.get(code, {}), "source": (
+            "simulated_bank_feed" if code in bank_types
+            else "submitted_event" if code in l2_events
+            else "submitted_comparison" if code in context
+            else "community_report" if code == "COMMUNITY_FLAGGED"
+            else "sandbox_watchlist" if code in {"WATCHLIST_PAYEE", "RISKY_QR"}
+            else "user_report" if code in {"ACTIVE_CALL", "TOLD_KEEP_SECRET", "ASKED_SCREEN_SHARE"}
+            else "payment_input"
+        )}
+        for code in reason_codes
+    ]
+    verification = None
+    if dont_pay_yet:
+        if "PAYMENT_DIRECTION_MISMATCH" in context:
+            verification = "collect" if res.transaction_type == "COLLECT_REQUEST" else "refund_qr"
+        elif "INVOICE_PAYEE_MISMATCH" in context:
+            verification = "invoice"
+        elif res.transaction_type == "COLLECT_REQUEST":
+            verification = "collect"
+        elif self_reported_yes:
+            verification = "contact"
+        elif l2_events:
+            verification = "bank"
+        else:
+            verification = "recipient"
+
     ledger.append(
         "PAYMENT_CHECK",
         {
@@ -982,6 +1160,9 @@ def create_payment_check(
         "risk_score": final_score,
         "risk_level": final_level,
         "dont_pay_yet": dont_pay_yet,
+        "evidence": evidence,
+        "bank_context": "simulated" if bank_types else "unavailable",
+        "verification": verification,
         "risk_factors": res.risk_factors,
         "reason_codes": reason_codes,
         "payee_history_used": payee_history_used,
