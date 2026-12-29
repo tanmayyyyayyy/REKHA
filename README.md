@@ -2,6 +2,10 @@
 
 > **REKHA spots the preparation behind a scam, not just the last payment, and tells the user why in their language.**
 
+**Live Demo:**
+- **Frontend (Vercel):** https://rekha-app-omega.vercel.app
+- **Backend API (Render):** https://rekha-sb06.onrender.com
+
 REKHA is a real-time UPI & digital payment fraud defence prototype built for **consumers, banks, wallets, and merchants**. It combines a pre-payment risk check, a 72-hour bank-side contextual sequence engine, a merchant checkout API (`/v1/assess`), a role-based investigation queue, and a tamper-evident SHA-256 audit ledger.
 
 ---
