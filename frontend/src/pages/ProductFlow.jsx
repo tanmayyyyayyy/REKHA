@@ -180,7 +180,7 @@ export function ProductHome() {
   const [ocrLoading, setOcrLoading] = useState(false);
   const [showAlreadyPaid, setShowAlreadyPaid] = useState(false);
   const qrRef = useRef(null);
-  const t = COPY[lang];
+  const t = COPY[lang] || COPY.en;
   const token = typeof window !== "undefined" ? localStorage.getItem("rekha_token") : null;
 
   const loadHistory = () => {
@@ -333,12 +333,21 @@ export function ProductHome() {
     <SidebarLayout title={t.pageTitle} subtitle={t.pageSub} lang={lang}>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <button
-            onClick={() => setLang((l) => (l === "en" ? "hi" : "en"))}
+          <select
+            value={lang}
+            onChange={(e) => setLang(e.target.value)}
+            aria-label="Language"
             className="px-3 py-1.5 rounded-lg bg-white border border-[#151A2D]/15 text-xs font-semibold cursor-pointer hover:bg-[#F7F3E9]"
           >
-            {lang === "en" ? "Switch to हिन्दी" : "Switch to English"}
-          </button>
+            <option value="en">English</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+            <option value="mr">मराठी (Marathi)</option>
+            <option value="bn">বাংলা (Bengali)</option>
+            <option value="ta">தமிழ் (Tamil)</option>
+            <option value="te">తెలుగు (Telugu)</option>
+            <option value="gu">ગુજરાતી (Gujarati)</option>
+            <option value="kn">ಕನ್ನಡ (Kannada)</option>
+          </select>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
