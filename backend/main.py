@@ -119,6 +119,40 @@ def submit_scam_report(payload: ScamReportPayload) -> dict[str, Any]:
 @app.get("/api/reports")
 def list_scam_reports(user: AuthUser = Depends(require_role("admin", "bank_reviewer"))) -> list[dict[str, Any]]:
     return list(reversed(scam_reports))
+
+
+class TranslatePayload(BaseModel):
+    text: str
+    target_language_code: str = "hi-IN"
+    source_language_code: str = "en-IN"
+
+
+@app.post("/api/translate")
+def translate_text(payload: TranslatePayload) -> dict[str, Any]:
+    api_key = os.getenv("SARVAM_API_KEY", "").strip()
+    if not api_key:
+        return {"translated_text": payload.text, "provider": "none", "configured": False}
+    import httpx
+    try:
+        r = httpx.post(
+            "https://api.sarvam.ai/translate",
+            headers={"api-subscription-key": api_key, "Content-Type": "application/json"},
+            json={
+                "input": payload.text,
+                "source_language_code": payload.source_language_code,
+                "target_language_code": payload.target_language_code,
+            },
+            timeout=10.0,
+        )
+        r.raise_for_status()
+        data = r.json()
+        return {
+            "translated_text": data.get("translated_text", payload.text),
+            "provider": "sarvam",
+            "configured": True,
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Sarvam translate failed: {exc}")
 guardian_links: dict[str, dict[str, Any]] = {}  # payer_uid -> {guardian_uid, status}
 bank_holds: dict[str, dict[str, Any]] = {}
 partner_records: dict[str, list[dict[str, Any]]] = {}
