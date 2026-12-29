@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import SidebarLayout from "../components/SidebarLayout";
 import UpiPhone from "../components/UpiPhone";
 
-const API = "http://localhost:8000";
+const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 const STEPS = ["request", "check", "hold", "Guardian", "outcome"];
 
 export default function DemoPage() {

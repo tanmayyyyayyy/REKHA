@@ -4,7 +4,7 @@ import { Html5Qrcode } from "html5-qrcode";
 import { QrCode, ShieldAlert, CheckCircle2, Share2, Clock, Volume2 } from "lucide-react";
 import SidebarLayout from "../components/SidebarLayout";
 
-const API = "http://localhost:8000";
+const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const COPY = {
   en: {
