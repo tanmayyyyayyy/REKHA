@@ -7,3 +7,27 @@ dist/
 .env
 REKHA_submission.zip
 
+
+# Private input and generated output. Keep real files outside the repo.
+.venv/
+private-data/
+statements/
+financial-reports/
+incident-evidence/
+*.csv
+*.tsv
+*.xls
+*.xlsx
+*.xlsm
+*.ods
+*.ofx
+*.qfx
+*.qif
+*.pdf
+*.sqlite
+*.sqlite3
+*.db-*
+*.sqlite-*
+*.sqlite3-*
+rekha-incident*.txt
+rekha-incident*.json

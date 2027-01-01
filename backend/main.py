@@ -42,6 +42,7 @@ from rekha_engine.benchmark import run_ablation, run_benchmark
 from rekha_engine.coercion_dna import counterfactual_explanations
 from rekha_engine.scam_graph import build_scam_graph
 from rekha_engine.payment_context import payment_context
+from rekha_engine.analytics_routes import router as analytics_router
 from rekha_engine.partner import (
     PartnerContext,
     check_idempotency,
@@ -57,6 +58,7 @@ app = FastAPI(
     version="1.0.0",
     description="Dual-layer explainable fraud intelligence, Silent Guardian workflow, Partner API (/v1), and SHA-256 Duty-of-Care Ledger.",
 )
+app.include_router(analytics_router)
 
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
 

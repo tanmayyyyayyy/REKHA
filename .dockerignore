@@ -7,3 +7,25 @@
 .env
 REKHA_submission.zip
 
+
+# Private inputs and generated reports must not enter build contexts.
+**/.venv
+**/private-data
+**/statements
+**/financial-reports
+**/incident-evidence
+**/*.csv
+**/*.tsv
+**/*.xls
+**/*.xlsx
+**/*.xlsm
+**/*.ods
+**/*.ofx
+**/*.qfx
+**/*.qif
+**/*.pdf
+**/*.sqlite*
+**/*.db
+**/*.db-*
+**/rekha-incident*.txt
+**/rekha-incident*.json

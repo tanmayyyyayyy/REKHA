@@ -1,0 +1,97 @@
+# REKHA 2.0 development plan
+
+## Phase 2 — Personal Financial Analytics
+
+Implemented as an opt-in, local financial analytics endpoint and customer
+profile page. It uses confirmed statement rows, adds monthly and yearly cash
+flows, money statistics, outgoing percentiles, account balances, frequency,
+channels, spending categories, recipients, recurrence summaries, and data
+completeness. Recharts renders dashboard values returned by the backend. The
+PDF is generated locally from the backend response. Customer category changes
+are stored in the existing encrypted browser vault. Unknown transactions remain
+unknown when the description cannot support a category. Per-transaction outlier
+review and fraud classifications are not implemented in this phase.
+
+Verification: 55 backend tests and 10 frontend tests passed. The local profile
+route and backend health returned HTTP 200, and a login plus analytics smoke test
+using fictional rows passed through the local Vite proxy. The frontend build
+with statement flags enabled passed. Vite reports existing large bundles over
+500 kB. One Starlette test-client deprecation warning remains.
+
+See `docs/financial-analytics.md` for local startup, data interpretation and
+manual test steps. Phase 2 is the current phase.
+
+## Phase 0 baseline
+
+- Source is Tanmay's upstream main at e99811c. This worktree and codex/rekha-2-phase-0 are independent of the existing uncommitted REKHA 2.0 prototype and the mobile PR.
+- Reviewed the tracked tree including frontend routes, API callers, fraud modules, storage models, migrations, tests, deployment files and docs. Media and image assets are inventory items. The application is a payment defence sandbox.
+- Windows baseline uses Python 3.14.2, Node 24.19.0 and npm 11.17.0. GitHub CI uses Python 3.13 and Node 22.
+- Backend with a fresh temporary SQLite database and demo mode off: 45 passed, zero failures. One Starlette warning deprecates the current HTTPX TestClient adapter. Frontend has build verification through Vite and no standalone unit-test script in the baseline. See the verification log below.
+
+## Existing architecture
+
+| Area | Files | Responsibilities |
+| --- | --- | --- |
+| Frontend shell and entry | frontend/src/main.jsx, App.jsx, index.css, components/ | React, Vite, Tailwind, translations, navigation, health indicator and report modal. VITE_API_URL supports a separate backend, falling back to localhost. |
+| Customer and reviewer screens | frontend/src/pages/ | ProductFlow handles pre-payment checks, camera QR, message checking and screenshot OCR. MerchantCheckout and LiveCheckout exercise partner risk APIs. LakshmanBank simulates account events, statement and transfers. InvestigationFlow, ReportDestinations and OpsPages handle review, ledger and Guardian flows. DemoPage and IntelligenceLab expose synthetic scenarios, score evolution and graph. |
+| API and security | backend/main.py, rekha_engine/auth.py, partner.py | FastAPI/Pydantic routes, signed demo bearer tokens, roles, partner key checks and in-process throttling/idempotency. The API also has demo, privacy, translation, review, Guardian and alert WebSocket routes. |
+| Payment risk | rekha_engine/layer1.py, payment_context.py, config.py | Parses UPI payment intent, checks rules for unusual amount/frequency and recipient/QR signals, and compares submitted refund or invoice evidence. Watchlists are synthetic. |
+| Temporal risk | rekha_engine/layer2.py, coercion_dna.py | Uses each event type once with 0 ≤ age < 72 hours. Adds multi-event bonuses, requires a genuine advance declaration for the planned-payment discount, and applies a security-tamper floor. Fuses scores using the larger layer plus a bonus when both meet the threshold. Counterfactual tooling changes the input. |
+| Simulation and evaluation | rekha_engine/lakshman.py, benchmark.py, ml_shadow.py, scam_graph.py, backend/scripts/ | Lakshman and live checkout sessions are process-local and demo-gated. Benchmarks and graph are synthetic. Shadow metrics are generated from seeded mock predictions, so their XGBoost label is not evidence of training or performance. |
+| Persistence and deployment | rekha_engine/db.py, ledger.py, backend/alembic/, Dockerfiles, docker-compose.yml, frontend/vercel.json, .github/workflows/ci.yml | SQLAlchemy with SQLite fallback and PostgreSQL for Docker. Six tables cover users, revoked tokens, payment checks, rules, investigation cases and the audit ledger. No statement, transaction history, evidence vault or behaviour-profile table exists. Some ownership and reviewer state live in Python maps. |
+
+### Current flow
+
+1. ProductFlow sends amount, payee or QR, answers and optional text comparison fields to POST /api/checks.
+2. The server optionally uses previous checks, runs Layer 1 and combines entered or demo bank events through Layer 2. Source-labelled evidence and warnings return to the customer. Payment checks and selected audit fields are written to the current database.
+3. POST /v1/assess uses the fused evaluator with partner authentication. Lakshman calls the same evaluator and validates confirmation against the current simulated account state. Neither flow moves money.
+4. Integration seam for 2.0 is an additive, versioned adapter beside these handlers. Imported history is separate from earlier payment checks. Relative event ages must come from trusted timestamps at assessment time, with provenance preserved.
+
+## Security and privacy findings
+
+These are static findings on the local baseline, not tests against a hosted target. Do not permit real financial data in the legacy demo.
+
+| Priority | Finding | Required gate before real-data pilot |
+| --- | --- | --- |
+| Critical | auth.py has a fallback signing secret. Demo mode exposes a sandbox token endpoint and default accounts. partner.py contains sandbox keys, and checkout embeds one in the browser. | Fail closed without deployment credentials, separate demo and private origins, use a reviewed identity provider and server-held scoped partner credentials. |
+| Critical | main.py accepts /ws/alerts/{user_id} without binding the path identity to an authenticated caller. Guardian ask has no auth dependency. Guardian reply and investigation access do not consistently enforce owner/link scope. | Enforce tenant/owner checks for HTTP and WebSocket, separate recommendation from payment authority, and test cross-account denials. |
+| High | PaymentCheckRow persists payee and assessment, but check ownership is process-local. The privacy routes touch selected maps and do not remove stored checks, cases, or all related records. Audit content can include user-provided reasons and case identifiers. | Inventory stored fields, persist owner scope where needed, use minimal audit references, document retention and verify deletion across storage, caches and backups. |
+| High | ProductFlow uses an optional Sarvam translation route. Browser bearer tokens are stored in localStorage. Existing screenshot OCR and frontend assets have a separate dependency-loading flow. | Keep private imports/text outside legacy calls. Require a local-only network check, appropriate auth/session isolation and deployment review before any authorised remote storage. |
+| High | Existing API money uses floats or integer rupees. New statement data needs explicit paise and timestamp semantics. In-process idempotency and hold state are not durable across replicas. | Add explicit safe conversion, stable IDs and atomic transitions with database-backed constraints if persistence is enabled. |
+| Medium | Public demo endpoints and unauthenticated reporting can be saturated. Audit verify is not a trust anchor against an administrator rewriting stored history. | Bound input and rate limits per actor, avoid sensitive report text in operational logs, and place any accepted checkpoint outside the mutable store. |
+
+## Shared contracts and flags
+
+Phase 0 adds Pydantic contracts and a generated, language-neutral JSON Schema. The front end can consume that artifact in later phases. IDs and recipient references are opaque and scoped. There are no raw statement, credential, or attachment byte fields. Amounts use positive INR paise with debit/credit direction. An import may carry a date without inventing a timestamp. Timestamps require a timezone and serialise in UTC. Evidence has provenance and verification state. Profile and assessment contracts include confidence and missing signals. Risk score is a rule score rather than a probability.
+
+All REKHA_V2 flags default off. Read them at process startup when wiring future features. The master flag plus the individual opt-in are required. Unknown flag values disable the feature. These flags never authorise access, hosted processing, or real transactions. Phase 0 does not wire them into existing routes or UI.
+
+## Development roadmap and file plan
+
+| Phase | Existing paths to extend | New paths proposed | Acceptance |
+| --- | --- | --- | --- |
+| 0. Baseline and contracts | .gitignore, root and service .dockerignore files, .env.example | DEVELOPMENT_PLAN.md, backend/rekha_engine/{v2_schemas,v2_flags}.py, backend/scripts/export_v2_schemas.py, schemas/rekha-v2.schema.json, backend/tests/test_v2_contracts.py | Baseline recorded. Same API behaviour. Strict contracts validated and generated schema checked. Flags off by default and private files ignored. |
+| 1. Private ingestion | frontend/src/App.jsx, SidebarLayout.jsx, package manifest, build config | frontend/src/private/statement adapters, import UI, fixtures generated in tests | Consented local CSV and XLSX, then PDF and OCR where layout permits. Bound CPU, memory and file sizes. Preview with row errors, deletion, and a network test proving no private-data egress. |
+| 2. Profiles and hybrid explanation | ProductFlow.jsx, layer1.py and layer2.py integration adapters, without rewriting weight tables | Local profile and cash flow modules, personal risk adapter, downloadable report UI | Amount, frequency, payee familiarity and recurrence from prior data only. Small sample is explicit. No personal signal releases a hold. PDF uses aggregate fields. |
+| 3. Multimodal scanner | ProductFlow.jsx and payment_context.py | Local QR, OCR, text and URL evidence adapters | Route each evidence type explicitly. Exact evidence and uncertainty, no arbitrary URL fetch, no external processing. |
+| 4. Recovery centre | App.jsx, SidebarLayout.jsx and privacy boundary if storage is approved | Local incident draft, evidence lifecycle and official reporting resources | Clear/delete/export, no automatic filing, synthetic evidence in tests only. |
+| 5. Pilot gates | auth.py, main.py, db.py and Alembic, CI, deployment docs | Ownership/revocation migrations as approved, model adapter types, privacy and end-to-end tests | Resolve critical/high gates before personal data leaves the browser. Preserve legacy endpoints. Models disabled until explicitly authorised, trained and independently evaluated. |
+
+### Decisions and constraints
+
+- Reuse React, FastAPI, Pydantic, SQLAlchemy and pytest. No new Phase 0 dependencies or database changes.
+- First private pilot is loopback and browser-local, with transitory data and explicit deletion. Do not place statements or exports anywhere under the repo even where ignore rules apply. Source control and Docker exclusions are secondary safeguards.
+- Support formats incrementally and reconcile OCR against original rows. No external training datasets, supervised model training, fine-tuning or Isolation Forest. Any Isolation Forest experiment needs separate approval.
+- Keep payment execution simulated. Model/provider approval, deployment review, and actual data-handling authorisation are outside Phase 0.
+
+## Verification log
+
+| Check | Result |
+| --- | --- |
+| Upstream backend, temporary SQLite, demo mode off | 45 passed. One HTTPX TestClient deprecation warning. |
+| Upstream frontend npm ci and production build | Passed. npm reported zero vulnerabilities for that install. Vite warned that the main minified bundle exceeded 500 kB. |
+| Isolated upstream browser smoke | Edge loaded the Vite app on localhost:5174, obtained a LOW/no-warning payment result from the isolated API on localhost:8767, and created a simulated Lakshman account. |
+| Phase 0 backend suite | 49 passed, including four new contract/flag tests. The same deprecation warning remains. |
+| Private file exclusions | Git check-ignore matched representative statement, spreadsheet, report, attachment and incident filenames. Docker context exclusions were inspected. Docker builds were not run. |
+
+Regenerate contracts from the repository root with python backend/scripts/export_v2_schemas.py. Run backend tests from backend with python -m pytest -q. Use npm ci and npm run build from frontend. The baseline warnings are unchanged and are not test failures.
