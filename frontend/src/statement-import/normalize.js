@@ -7,6 +7,7 @@ const header = value => text(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").tr
 
 export const aliases = {
   date: ["date", "transaction date", "txn date", "tran date", "posting date", "value date"],
+  occurred_at: ["timestamp", "transaction timestamp", "transaction datetime", "occurred at"],
   debit: ["debit", "withdrawal", "withdrawal amt", "withdrawal amount", "debit amount", "dr amount"],
   credit: ["credit", "deposit", "deposit amt", "deposit amount", "credit amount", "cr amount"],
   amount: ["amount", "transaction amount", "txn amount", "amount inr"],
@@ -91,6 +92,19 @@ export function parseDate(value, dateOrder) {
 const directions = { dr: "debit", debit: "debit", cr: "credit", credit: "credit" };
 const sign = entry => entry.direction === "credit" ? entry.amount_minor : -entry.amount_minor;
 
+export function parseTimestamp(value) {
+  if (value === null || value === undefined || text(value) === "") return null;
+  if (value instanceof Date && Number.isFinite(value.getTime())) return value.toISOString();
+  const str = text(value);
+  const match = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/.exec(str);
+  if (!match) throw new Error("Timestamp must use an ISO date and time");
+  parseDate(match[1]);
+  if (+match[2] > 23 || +match[3] > 59 || +(match[4] || 0) > 59) throw new Error("Invalid timestamp time");
+  const timestamp = new Date(`${match[1]}T${match[2]}:${match[3]}:${match[4] || "00"}${match[5] || "+05:30"}`);
+  if (!Number.isFinite(timestamp.getTime())) throw new Error("Invalid timestamp offset");
+  return timestamp.toISOString();
+}
+
 function readAmount(row, mapping, signedAmounts) {
   const direction = text(row[mapping.direction]).toLowerCase();
   if (direction && !Object.hasOwn(directions, direction)) throw new Error("Unknown debit or credit direction");
@@ -126,7 +140,7 @@ export function normalize(rows, mapping, { dateOrder = "", signedAmounts = false
       const payment = readAmount(cells, mapping, signedAmounts);
       const narration = text(cells[mapping.narration]).slice(0, 500);
       const channel = text(cells[mapping.channel]) || /\b(UPI|NEFT|IMPS|RTGS|NACH|ATM|POS)\b/i.exec(narration)?.[0] || "";
-      return { line, date, ...payment, narration, recipient: text(cells[mapping.recipient]).slice(0, 160),
+      return { line, date, occurred_at: parseTimestamp(cells[mapping.occurred_at]), ...payment, narration, recipient: text(cells[mapping.recipient]).slice(0, 160),
         reference: text(cells[mapping.reference]).slice(0, 160),
         balance_minor: parsePaise(cells[mapping.balance])?.paise ?? null, channel: channel.slice(0, 60) };
     } catch (error) { return { line, error: error.message }; }

@@ -51,7 +51,7 @@ export default function PublicHome() {
       </div>
       <nav style={{ display: "flex", flexWrap: "wrap", gap: "18px", alignItems: "center", fontSize: "13px", fontWeight: 600 }}>
         {import.meta.env.VITE_REKHA_V2_ENABLED === "true" && import.meta.env.VITE_REKHA_V2_STATEMENT_IMPORT === "true" &&
-          <Link to="/statements" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "स्टेटमेंट आयात" : "Import Statement"}</Link>}
+          <Link to="/statements" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "मेरी वित्तीय प्रोफ़ाइल" : "My Financial Profile"}</Link>}
         <Link to="/check" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "पेमेंट जांच" : "Payment Check"}</Link>
         <Link to="/demo" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "डेमो केंद्र" : "Demo Centre"}</Link>
         <Link to="/checkout" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "मर्चेंट चेकआउट" : "Merchant Checkout"}</Link>

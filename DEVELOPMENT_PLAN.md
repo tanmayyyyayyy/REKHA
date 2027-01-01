@@ -1,5 +1,26 @@
 # REKHA 2.0 development plan
 
+## Phase 2 — Personal Financial Analytics
+
+Implemented as an opt-in, local financial analytics endpoint and customer
+profile page. It uses confirmed statement rows, adds monthly and yearly cash
+flows, money statistics, outgoing percentiles, account balances, frequency,
+channels, spending categories, recipients, recurrence summaries, and data
+completeness. Recharts renders dashboard values returned by the backend. The
+PDF is generated locally from the backend response. Customer category changes
+are stored in the existing encrypted browser vault. Unknown transactions remain
+unknown when the description cannot support a category. Per-transaction outlier
+review and fraud classifications are not implemented in this phase.
+
+Verification: 55 backend tests and 10 frontend tests passed. The local profile
+route and backend health returned HTTP 200, and a login plus analytics smoke test
+using fictional rows passed through the local Vite proxy. The frontend build
+with statement flags enabled passed. Vite reports existing large bundles over
+500 kB. One Starlette test-client deprecation warning remains.
+
+See `docs/financial-analytics.md` for local startup, data interpretation and
+manual test steps. Phase 2 is the current phase.
+
 ## Phase 0 baseline
 
 - Source is Tanmay's upstream main at e99811c. This worktree and codex/rekha-2-phase-0 are independent of the existing uncommitted REKHA 2.0 prototype and the mobile PR.
