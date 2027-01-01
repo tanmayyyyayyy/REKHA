@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-const URL = (import.meta.env.VITE_API_URL || "http://localhost:8000") + "/v1/demo/checkouts";
+const URL = (import.meta.env.VITE_API_URL || "") + "/v1/demo/checkouts";
 
 async function checkoutRequest(path, body, signal) {
   const response = await fetch(URL + path, {

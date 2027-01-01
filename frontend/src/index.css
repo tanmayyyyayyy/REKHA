@@ -50,3 +50,44 @@ body {
     transform: translateX(76px);
   }
 }
+
+/* Keep primary content readable and controls usable on narrow touch screens. */
+@theme {
+  --text-xs: .8125rem;
+  --text-sm: .9375rem;
+}
+
+html {
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+input, select, textarea {
+  max-width: 100%;
+}
+
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+    font-size: 1rem !important;
+  }
+
+  button, a[class*="rounded"] {
+    min-height: 44px;
+  }
+
+  #root p, #root a, #root th, #root td {
+    overflow-wrap: anywhere;
+  }
+
+  .lk-card {
+    padding: 1rem;
+  }
+
+  .lk-bank .lk-nav button {
+    min-height: 44px;
+  }
+
+  .lk-bank button, .lk-bank label {
+    font-size: .9375rem;
+  }
+}

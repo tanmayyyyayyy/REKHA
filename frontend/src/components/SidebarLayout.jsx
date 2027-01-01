@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import RekhaLogo from "./RekhaLogo";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API = import.meta.env.VITE_API_URL || "";
 
 const SIDEBAR_COPY = {
   en: {
@@ -479,12 +479,12 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 pb-16 md:pb-0">
+      <div className="flex-1 flex flex-col min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
         {/* Top Bar */}
-        <header className="bg-white/80 backdrop-blur border-b border-[#151A2D]/10 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+        <header className="bg-white/80 backdrop-blur border-b border-[#151A2D]/10 px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-xl md:text-2xl font-bold tracking-tight">{title}</h1>
-            {subtitle && <p className="text-xs md:text-sm text-[#475569]">{subtitle}</p>}
+            {subtitle && <p className="text-sm text-[#475569]">{subtitle}</p>}
           </div>
           <div className="flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-full bg-[#F8FAFC] border border-[#0F172A]/10">
             <Activity className={`w-3.5 h-3.5 ${healthy ? "text-[#15803D]" : "text-[#B91C1C]"}`} />
@@ -492,18 +492,18 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
           </div>
         </header>
 
-        <main className="flex-1 p-6 max-w-7xl w-full mx-auto">{children}</main>
+        <main className="flex-1 p-3 sm:p-6 max-w-7xl w-full mx-auto">{children}</main>
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-[#151A2D]/15 flex justify-around py-2 px-1 z-40">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-[#151A2D]/15 flex justify-between overflow-x-auto px-1 pb-[env(safe-area-inset-bottom)] z-40">
         {NAV.map(({ to, key, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
             end={to === "/"}
             className={({ isActive }) =>
-              `flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] font-medium ${
+              `flex flex-col items-center justify-center shrink-0 gap-0.5 px-2 min-h-12 text-xs font-medium ${
                 isActive ? "text-[#CF3A36]" : "text-[#151A2D]/70"
               }`
             }

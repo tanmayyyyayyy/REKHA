@@ -4,7 +4,7 @@ import { Html5Qrcode } from "html5-qrcode";
 import { QrCode, ShieldAlert, CheckCircle2, Share2, Clock, Volume2 } from "lucide-react";
 import SidebarLayout from "../components/SidebarLayout";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API = import.meta.env.VITE_API_URL || "";
 
 const COPY = {
   en: {
@@ -857,6 +857,10 @@ export function ProductHome() {
       setScanning(false);
       return;
     }
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      setQrError(lang === "hi" ? "कैमरे के लिए HTTPS चाहिए। QR तस्वीर अपलोड करें या लिंक पेस्ट करें।" : "Camera access requires HTTPS or localhost. Upload a QR photo or paste the payment link.");
+      return;
+    }
     setScanning(true);
     setTimeout(async () => {
       try {
@@ -885,6 +889,35 @@ export function ProductHome() {
         setQrError(err?.message || "Camera access denied or unavailable.");
       }
     }, 100);
+  };
+
+  const readQrPhoto = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setQrError("");
+    const imageUrl = URL.createObjectURL(file);
+    try {
+      const { default: decodeQr } = await import("jsqr");
+      const image = new Image();
+      image.src = imageUrl;
+      await image.decode();
+      const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const qr = decodeQr(pixels.data, pixels.width, pixels.height);
+      if (!qr) throw new Error("QR not found");
+      setUpiInput(qr.data);
+      setResult(null);
+    } catch {
+      setQrError(lang === "hi" ? "QR नहीं पढ़ा गया। साफ तस्वीर चुनें या लिंक पेस्ट करें।" : "No QR could be read. Try a clearer image or paste the payment link.");
+    } finally {
+      URL.revokeObjectURL(imageUrl);
+    }
   };
 
   const handleCheck = async (e) => {
@@ -996,7 +1029,7 @@ export function ProductHome() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left: Payment Assessment Form */}
           <section className="lg:col-span-6 bg-white rounded-xl border border-[#151A2D]/10 p-6 shadow-xs space-y-5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-semibold">{t.preCheck}</h2>
               <button
                 type="button"
@@ -1011,6 +1044,11 @@ export function ProductHome() {
             {scanning && (
               <div id="qr-reader" className="w-full rounded-lg overflow-hidden border border-[#151A2D]/20" />
             )}
+            <label className="block text-sm font-semibold">
+              {lang === "hi" ? "QR तस्वीर अपलोड करें" : "Upload QR photo"}
+              <input type="file" accept="image/*" disabled={scanning}
+                onChange={readQrPhoto} className="mt-1 block w-full rounded-lg border border-slate-300 p-2" />
+            </label>
             {qrError && <p className="text-xs text-[#B91C1C] mt-1">{qrError}</p>}
 
             <form onSubmit={handleCheck} className="space-y-4">

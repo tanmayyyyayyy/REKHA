@@ -98,6 +98,19 @@ npm run dev -- --port 5173
 
 ---
 
+### Use the demo on a phone
+
+Keep the backend running on the laptop. On a trusted Wi-Fi network, start the frontend with:
+
+~~~bash
+cd frontend
+npm run dev -- --host 0.0.0.0 --port 5173
+~~~
+
+Open the Vite **Network** URL on a phone connected to the same Wi-Fi. The browser uses the frontend host for API requests. If the phone cannot connect, check the laptop's inbound firewall and whether the network allows devices to reach each other.
+
+For an ordinary HTTP network URL, use **Upload QR photo** or paste the UPI link. Live camera scanning requires trusted HTTPS on phones. For a hosted demo, route both the web app and its API paths through the same HTTPS origin. Use only synthetic data in demo mode.
+
 ## Demo Login & 2-Minute Demo Script
 
 Demo accounts are only active when `DEMO_MODE=true`:

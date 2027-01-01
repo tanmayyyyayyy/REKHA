@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import SidebarLayout from "../components/SidebarLayout";
 import UpiPhone from "../components/UpiPhone";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API = import.meta.env.VITE_API_URL || "";
 const STEPS = ["request", "check", "hold", "Guardian", "outcome"];
 
 export default function DemoPage() {
@@ -123,7 +123,7 @@ export default function DemoPage() {
                 }
                 const ep = bankFeedLoaded ? "/api/bank-feed/clear" : "/api/bank-feed/load-coercion";
                 try {
-                  const r = await fetch(`${API}${ep}`, {
+                  const r = await fetch(`${ep}`, {
                     method: "POST",
                     headers: { Authorization: `Bearer ${tok}` },
                   });
@@ -163,7 +163,7 @@ export default function DemoPage() {
             )}
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-medium">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
             {STEPS.map((label, idx) => (
               <span
                 key={label}

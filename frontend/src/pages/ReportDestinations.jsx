@@ -11,13 +11,13 @@ export default function ReportDestinations({ token }) {
     const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
     try {
       if (report) {
-        const review = await fetch((import.meta.env.VITE_API_URL || "http://localhost:8000") + "/api/reports/" + report.report_id + "/review", {
+        const review = await fetch((import.meta.env.VITE_API_URL || "") + "/api/reports/" + report.report_id + "/review", {
           method: "POST", headers,
           body: JSON.stringify({ evidence_checked: report.review_status !== "EVIDENCE_CHECKED" }),
         });
         if (!review.ok) throw new Error("Could not update evidence review.");
       }
-      const response = await fetch((import.meta.env.VITE_API_URL || "http://localhost:8000") + "/api/report-destinations", { headers });
+      const response = await fetch((import.meta.env.VITE_API_URL || "") + "/api/report-destinations", { headers });
       if (!response.ok) throw new Error(response.status === 403 ? "A bank reviewer or admin account is required." : "Could not load destination reports.");
       setGroups(await response.json());
     } catch (problem) {

@@ -49,7 +49,7 @@ export default function PublicHome() {
           <div style={{ fontSize: "12px", color: "#475569" }}>{hi ? "आपके पैसों के लिए लक्ष्मण रेखा" : "Lakshman Rekha for your money"}</div>
         </div>
       </div>
-      <nav style={{ display: "flex", flexWrap: "wrap", gap: "18px", alignItems: "center", fontSize: "13px", fontWeight: 600 }}>
+      <nav style={{ display: "flex", flexWrap: "wrap", gap: "18px", alignItems: "center", fontSize: "14px", fontWeight: 600 }}>
         <Link to="/check" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "पेमेंट जांच" : "Payment Check"}</Link>
         <Link to="/demo" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "डेमो केंद्र" : "Demo Centre"}</Link>
         <Link to="/checkout" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "मर्चेंट चेकआउट" : "Merchant Checkout"}</Link>
@@ -57,22 +57,22 @@ export default function PublicHome() {
         <Link to="/cases" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "जांच कतार" : "Investigation Queue"}</Link>
       </nav>
       <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-        <button type="button" onClick={() => setSosOpen(true)} style={{ minHeight: "38px", padding: "0 14px", borderRadius: "999px", border: "none", background: "#B91C1C", color: "#FFFFFF", font: "700 13px Inter, sans-serif", cursor: "pointer" }}>{hi ? "आपातकालीन (1930)" : "Emergency (1930)"}</button>
-        <button type="button" onClick={() => setLang((l) => (l === "en" ? "hi" : "en"))} style={{ minHeight: "38px", padding: "0 14px", borderRadius: "999px", border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F172A", font: "600 13px Inter, sans-serif", cursor: "pointer" }}>{hi ? "English" : "हिन्दी"}</button>
-        <button type="button" onClick={() => setPaused((p) => !p)} style={{ minHeight: "38px", minWidth: "120px", borderRadius: "999px", border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F172A", font: "600 13px Inter, sans-serif", cursor: "pointer" }}>{paused ? (hi ? "चलाएं" : "Play") : (hi ? "रोकें" : "Pause motion")}</button>
+        <button type="button" onClick={() => setSosOpen(true)} style={{ minHeight: "44px", padding: "0 14px", borderRadius: "999px", border: "none", background: "#B91C1C", color: "#FFFFFF", font: "700 13px Inter, sans-serif", cursor: "pointer" }}>{hi ? "आपातकालीन (1930)" : "Emergency (1930)"}</button>
+        <button type="button" onClick={() => setLang((l) => (l === "en" ? "hi" : "en"))} style={{ minHeight: "44px", padding: "0 14px", borderRadius: "999px", border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F172A", font: "600 13px Inter, sans-serif", cursor: "pointer" }}>{hi ? "English" : "हिन्दी"}</button>
+        <button type="button" onClick={() => setPaused((p) => !p)} style={{ minHeight: "44px", minWidth: "120px", borderRadius: "999px", border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F172A", font: "600 13px Inter, sans-serif", cursor: "pointer" }}>{paused ? (hi ? "चलाएं" : "Play") : (hi ? "रोकें" : "Pause motion")}</button>
       </div>
     </header>
 
     <main style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "48px", padding: "24px 0 32px" }}>
       <section style={{ flex: "1 1 320px", minWidth: "0", display: "flex", flexDirection: "column", gap: "24px" }}>
-        <h1 style={{ margin: "0", font: "700 clamp(44px, 6.4vw, 80px)/1.02 'Space Grotesk', sans-serif", letterSpacing: "-0.03em" }}>
+        <h1 style={{ margin: "0", font: "700 clamp(32px, 6.4vw, 80px)/1.02 'Space Grotesk', sans-serif", letterSpacing: "-0.03em" }}>
           {hi ? (
             <>अंतिम भुगतान से <span style={{ color: "#FF5A5A" }}>पहले</span> एक रेखा।</>
           ) : (
             <>Draw the line <span style={{ color: "#FF5A5A" }}>before</span> the money leaves.</>
           )}
         </h1>
-        <p style={{ margin: "0", fontSize: "19px", lineHeight: "1.6", color: "#475569", maxWidth: "29em" }}>
+        <p style={{ margin: "0", fontSize: "clamp(16px, 2.1vw, 19px)", lineHeight: "1.6", color: "#475569", maxWidth: "29em" }}>
           {hi
             ? "REKHA पिछले 72 घंटों के दबाव के संकेतों को जोड़ती है और हिंदी या अंग्रेज़ी में बताती है कि आपको क्यों रुकना चाहिए।"
             : "REKHA connects coercion signals across 72 hours and explains in English or Hindi why you should stop."}
@@ -82,7 +82,7 @@ export default function PublicHome() {
           <Link to="/lakshman" style={{ padding: "14px 28px", borderRadius: "12px", border: "1px solid #155E4F", background: "#155E4F", color: "#FFFFFF", fontWeight: "600", textDecoration: "none" }}>{hi ? "लक्ष्मण बैंक नेटबैंकिंग खोलें" : "Open Lakshman Bank netbanking"}</Link>
           <Link to="/check" style={{ padding: "14px 28px", borderRadius: "12px", border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F172A", fontWeight: "600", textDecoration: "none" }}>{hi ? "पेमेंट जांचें" : "Check a Payment"}</Link>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "10px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(150px, 100%), 1fr))", gap: "10px" }}>
           <Link to="/check" style={{ padding: "10px 12px", borderRadius: "10px", background: "#FFFFFF", border: "1px solid #E2E8F0", color: "#0F172A", textDecoration: "none", fontSize: "12px" }}>
             <div style={{ fontWeight: 700, color: "#1D4ED8" }}>{hi ? "1. पेमेंट जांचें" : "1. Check Payment"}</div>
             <div style={{ color: "#475569", marginTop: "2px" }}>{hi ? "UPI / QR / कलेक्ट" : "UPI, QR or Collect"}</div>
@@ -98,7 +98,7 @@ export default function PublicHome() {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", padding: "20px", borderRadius: "16px", border: "1px solid #E2E8F0", background: "#FFFFFF" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "12px" }}>
-            <span style={{ fontSize: "13px", color: "#94A3B8" }}>Risk score (simulated example)</span>
+            <span style={{ fontSize: "14px", color: "#94A3B8" }}>Risk score (simulated example)</span>
             <span style={{ display: "grid", font: "700 36px 'Space Grotesk', sans-serif", textAlign: "right" }}>
               <span className="a s0" style={{ gridArea: "1 / 1", opacity: "0" }}>0</span>
               <span className="a s1" style={{ gridArea: "1 / 1", opacity: "0" }}>10</span>
@@ -120,7 +120,7 @@ export default function PublicHome() {
               <div style={{ display: "flex", flexDirection: "column" }}><span style={{ fontWeight: "600", fontSize: "14px" }}>"CBI officer" · on call</span><span style={{ fontSize: "12px", color: "#CBD5E1" }}>"Kisi ko mat batana"</span></div>
             </div>
             <div className="a sheet" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", padding: "26px 12px", borderRadius: "20px", background: "#ffffff", border: "1px solid #E2E8F0" }}>
-              <span style={{ fontSize: "13px", color: "#475569" }}>Paying to cbi.verify@okaxis</span>
+              <span style={{ fontSize: "14px", color: "#475569" }}>Paying to cbi.verify@okaxis</span>
               <span style={{ font: "700 46px 'Space Grotesk', sans-serif" }}>₹85,000</span>
               <span style={{ fontSize: "12px", color: "#475569" }}>New payee</span>
             </div>
@@ -137,10 +137,10 @@ export default function PublicHome() {
     </main>
 
     <ol style={{ listStyle: "none", margin: "0", padding: "0 0 48px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))", gap: "16px" }}>
-      <li className="a n1" style={{ borderTop: "3px solid #B91C1C", paddingTop: "14px", display: "flex", flexDirection: "column", gap: "4px" }}><span style={{ fontSize: "13px", color: "#475569" }}>{hi ? "48 घंटे पहले" : "48h ago"}</span><span style={{ fontWeight: "600", fontSize: "18px" }}>{hi ? "FD तोड़ी गई" : "FD broken"}</span></li>
-      <li className="a n2" style={{ borderTop: "3px solid #B91C1C", paddingTop: "14px", display: "flex", flexDirection: "column", gap: "4px" }}><span style={{ fontSize: "13px", color: "#475569" }}>{hi ? "24 घंटे पहले" : "24h ago"}</span><span style={{ fontWeight: "600", fontSize: "18px" }}>{hi ? "नया प्राप्तकर्ता जुड़ा" : "New payee added"}</span></li>
-      <li className="a n3" style={{ borderTop: "3px solid #B91C1C", paddingTop: "14px", display: "flex", flexDirection: "column", gap: "4px" }}><span style={{ fontSize: "13px", color: "#475569" }}>{hi ? "12 घंटे पहले" : "12h ago"}</span><span style={{ fontWeight: "600", fontSize: "18px" }}>{hi ? "सीमा बढ़ाई गई" : "Limit raised"}</span></li>
-      <li className="a n4" style={{ borderTop: "3px solid #B91C1C", paddingTop: "14px", display: "flex", flexDirection: "column", gap: "4px" }}><span style={{ fontSize: "13px", color: "#475569" }}>{hi ? "2 घंटे पहले" : "2h ago"}</span><span style={{ fontWeight: "600", fontSize: "18px" }}>{hi ? "सुरक्षा नियम बंद" : "Safety rule off"}</span></li>
+      <li className="a n1" style={{ borderTop: "3px solid #B91C1C", paddingTop: "14px", display: "flex", flexDirection: "column", gap: "4px" }}><span style={{ fontSize: "14px", color: "#475569" }}>{hi ? "48 घंटे पहले" : "48h ago"}</span><span style={{ fontWeight: "600", fontSize: "18px" }}>{hi ? "FD तोड़ी गई" : "FD broken"}</span></li>
+      <li className="a n2" style={{ borderTop: "3px solid #B91C1C", paddingTop: "14px", display: "flex", flexDirection: "column", gap: "4px" }}><span style={{ fontSize: "14px", color: "#475569" }}>{hi ? "24 घंटे पहले" : "24h ago"}</span><span style={{ fontWeight: "600", fontSize: "18px" }}>{hi ? "नया प्राप्तकर्ता जुड़ा" : "New payee added"}</span></li>
+      <li className="a n3" style={{ borderTop: "3px solid #B91C1C", paddingTop: "14px", display: "flex", flexDirection: "column", gap: "4px" }}><span style={{ fontSize: "14px", color: "#475569" }}>{hi ? "12 घंटे पहले" : "12h ago"}</span><span style={{ fontWeight: "600", fontSize: "18px" }}>{hi ? "सीमा बढ़ाई गई" : "Limit raised"}</span></li>
+      <li className="a n4" style={{ borderTop: "3px solid #B91C1C", paddingTop: "14px", display: "flex", flexDirection: "column", gap: "4px" }}><span style={{ fontSize: "14px", color: "#475569" }}>{hi ? "2 घंटे पहले" : "2h ago"}</span><span style={{ fontWeight: "600", fontSize: "18px" }}>{hi ? "सुरक्षा नियम बंद" : "Safety rule off"}</span></li>
     </ol>
   </div>
 </div>
@@ -196,7 +196,7 @@ export default function PublicHome() {
       ].map((m) => (
         <Link key={m.to} to={m.to} style={{ padding: "18px", borderRadius: "14px", background: "#FFFFFF", border: "1px solid #CBD5E1", textDecoration: "none", color: "#0F172A", display: "flex", flexDirection: "column", gap: "6px" }}>
           <span style={{ font: "700 15px 'Space Grotesk', sans-serif", color: "#1D4ED8" }}>{m.title} →</span>
-          <span style={{ fontSize: "13px", color: "#475569" }}>{m.desc}</span>
+          <span style={{ fontSize: "14px", color: "#475569" }}>{m.desc}</span>
         </Link>
       ))}
     </div>

@@ -3,7 +3,7 @@ import LiveCheckout from "./LiveCheckout";
 import SidebarLayout from "../components/SidebarLayout";
 import { ShieldCheck, AlertTriangle, ShieldAlert, ShoppingBag } from "lucide-react";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API = import.meta.env.VITE_API_URL || "";
 
 const PRESETS = {
   allow: {
