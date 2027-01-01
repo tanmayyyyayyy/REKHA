@@ -39,8 +39,8 @@ export async function createReport(data, filters = {}) {
   line(`${data.recipients.length} named debit recipients. ${data.recipients.filter(x => x.possible_recurring).length} possible recurring patterns.`);
   line("Recipient names are omitted from this report.");
   y += 4; line("Largest transactions", 13);
-  line("Largest incoming: " + money(data.largest_incoming[0]?.amount_minor));
-  line("Largest outgoing: " + money(data.largest_outgoing[0]?.amount_minor));
+  line("Largest incoming: " + money(data.largest_incoming?.[0]?.amount_minor));
+  line("Largest outgoing: " + money(data.largest_outgoing?.[0]?.amount_minor));
   y += 4; line("Data completeness", 13);
   for (const [key, value] of Object.entries(data.quality)) line(`${key.replaceAll("_", " ")}: ${value}`);
   const pages = doc.getNumberOfPages();

@@ -89,6 +89,9 @@ def calculate(payload: AnalyticsRequest) -> dict:
             and (not payload.end or r.date <= payload.end)
             and (not payload.category or classify(r) == payload.category)]
     months, years, days, weeks, channels, categories = {}, {}, Counter(), Counter(), Counter(), Counter()
+    daily_debit, weekly_debit = Counter(), Counter()
+    channel_amounts = defaultdict(list)
+    categories_by_month = defaultdict(Counter)
     balances, recipients = {}, {}
     credit = debit = 0
     history = []
@@ -108,9 +111,13 @@ def calculate(payload: AnalyticsRequest) -> dict:
         else:
             debit += row.amount_minor
             categories[category] += row.amount_minor
+            categories_by_month[month][category] += row.amount_minor
+            daily_debit[day] += row.amount_minor
+            weekly_debit[(row.date - timedelta(days=row.date.weekday())).isoformat()] += row.amount_minor
         days[day] += 1
         weeks[(row.date - timedelta(days=row.date.weekday())).isoformat()] += 1
         channels[channel] += 1
+        channel_amounts[channel].append(row.amount_minor)
         histogram[sum(row.amount_minor >= limit for limit in (50_000, 100_000, 500_000, 1_000_000))] += 1
         quality["missing_recipient"] += not bool(row.recipient.strip())
         quality["missing_channel"] += not bool(row.channel.strip())
@@ -124,10 +131,15 @@ def calculate(payload: AnalyticsRequest) -> dict:
                 balances[month] = (order, {"month": month, "date": day, "balance": row.balance_minor})
         name = row.recipient.strip()
         if name and row.direction == "debit":
-            person = recipients.setdefault(name.casefold(), {"name": name, "count": 0, "amount": 0, "months": defaultdict(list)})
+            recipient_key = " ".join(name.casefold().split())
+            person = recipients.setdefault(recipient_key, {"name": name, "count": 0, "amount": 0,
+                                                               "amounts": [], "months": defaultdict(list),
+                                                               "last_payment_date": day})
             person["count"] += 1
             person["amount"] += row.amount_minor
+            person["amounts"].append(row.amount_minor)
             person["months"][month].append(row.amount_minor)
+            person["last_payment_date"] = max(person["last_payment_date"], day)
         history.append({"id": row.transaction_id, "date": day, "direction": row.direction, "amount_minor": row.amount_minor,
                         "recipient": name, "channel": channel, "category": category,
                         "occurred_at": row.occurred_at.astimezone(IST).isoformat() if row.occurred_at else None})
@@ -138,11 +150,14 @@ def calculate(payload: AnalyticsRequest) -> dict:
     payees = []
     for person in recipients.values():
         month_data = person.pop("months")
+        values = person.pop("amounts")
         month_medians = [percentile(values, 50) for values in month_data.values()]
         typical = percentile(month_medians, 50)
         keys = sorted(int(k[:4]) * 12 + int(k[5:]) for k in month_data)
         recurring = len(keys) >= 3 and all(b == a + 1 for a, b in zip(keys, keys[1:])) and all(abs(v - typical) <= typical * .2 for v in month_medians)
-        payees.append({**person, "months": len(keys), "possible_recurring": recurring})
+        payees.append({**person, "months": len(keys), "median_amount_minor": percentile(values, 50),
+                       "mean_amount_minor": int((Decimal(sum(values)) / len(values)).quantize(Decimal("1"), rounding=ROUND_HALF_UP)),
+                       "possible_recurring": recurring})
     deviations = []
     for i, month in enumerate(monthly):
         prior = [x["debit"] for x in monthly[max(0, i - 3):i]]
@@ -156,21 +171,42 @@ def calculate(payload: AnalyticsRequest) -> dict:
             heatmap[(moment.weekday(), moment.hour)] += 1
     amounts = [r.amount_minor for r in rows]
     outgoing = [r.amount_minor for r in rows if r.direction == "debit"]
+    monthly_debits = [item["debit"] for item in monthly]
     def frequencies(source):
         return [{"period": key, "count": source[key]} for key in sorted(source)]
+    def mean_minor(values):
+        return int((Decimal(sum(values)) / len(values)).quantize(Decimal("1"), rounding=ROUND_HALF_UP)) if values else None
+    channel_summary = [{"name": name, "count": count, "mean_amount_minor": mean_minor(channel_amounts[name]),
+                        "median_amount_minor": percentile(channel_amounts[name], 50),
+                        "p90_amount_minor": percentile(channel_amounts[name], 90)} for name, count in channels.most_common()]
     return {"count": len(rows), "credit": credit, "debit": debit, "net": credit - debit,
             "monthly": monthly, "yearly": yearly,
             "balances": [balances[k][1] for k in sorted(balances)],
             "amount_stats": {"mean": int((Decimal(sum(amounts)) / len(amounts)).quantize(Decimal("1"), rounding=ROUND_HALF_UP)) if amounts else None,
                              "median": percentile(amounts, 50), "min": min(amounts, default=None), "max": max(amounts, default=None)},
-            "amount_percentiles": {f"p{p}": percentile(amounts, p) for p in (90, 95, 99)},
+            "outgoing_amount_stats": {"count": len(outgoing), "mean": mean_minor(outgoing),
+                                      "median": percentile(outgoing, 50), "min": min(outgoing, default=None),
+                                      "max": max(outgoing, default=None)},
+            "average_monthly_debit_minor": mean_minor(monthly_debits),
+            "amount_percentiles": {f"p{p}": percentile(amounts, p) for p in (25, 50, 75, 90, 95, 99)},
+            "expenditure_averages": {"daily_active_period_mean_minor": mean_minor(list(daily_debit.values())),
+                                     "weekly_active_period_mean_minor": mean_minor(list(weekly_debit.values())),
+                                     "active_days": len(daily_debit), "active_weeks": len(weekly_debit)},
             "outgoing_percentiles": {f"p{p}": percentile(outgoing, p) for p in (90, 95, 99)},
             "histogram": histogram,
+            "payment_amount_distribution": [
+                {"label": label, "count": sum(1 for value in outgoing if low <= value < high)}
+                for label, low, high in (("Under ₹500", 0, 50_000), ("₹500–₹999", 50_000, 100_000),
+                                         ("₹1,000–₹4,999", 100_000, 500_000), ("₹5,000–₹9,999", 500_000, 1_000_000),
+                                         ("₹10,000+", 1_000_000, 100_000_000_000))],
             "frequency": {"daily": frequencies(days), "weekly": frequencies(weeks),
                           "monthly": [{"period": m["period"], "count": m["count"]} for m in monthly]},
             "recipients": sorted(payees, key=lambda p: (-p["count"], -p["amount"], p["name"])),
-            "channels": [{"name": k, "count": v} for k, v in channels.most_common()],
+            "channels": channel_summary,
             "categories": [{"name": k, "amount": v} for k, v in categories.most_common()],
+            "categories_by_month": [{"month": month["period"], "categories": [
+                {"name": name, "amount": amount} for name, amount in categories_by_month[month["period"]].most_common()]}
+                for month in monthly],
             "deviations": deviations, "quality": quality,
             "heatmap": [{"weekday": d, "hour": h, "count": n} for (d, h), n in sorted(heatmap.items())] if quality["timestamped"] >= 10 else [],
             "largest_incoming": sorted((h for h in history if h["direction"] == "credit"), key=lambda h: -h["amount_minor"])[:5],

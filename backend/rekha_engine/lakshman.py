@@ -8,7 +8,7 @@ from time import monotonic
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 MAX_PAISE = 100_000_000
@@ -46,7 +46,7 @@ def assessment_decision(result):
     return "ALLOW"
 
 
-def bank_router(demo_enabled, assess):
+def bank_router(demo_enabled, assess, personal_profile=None):
     router = APIRouter(prefix="/api/lakshman", tags=["Lakshman Bank Simulation"])
     sessions = {}
     lock = Lock()
@@ -149,7 +149,8 @@ def bank_router(demo_enabled, assess):
             return snapshot(account)
 
     @router.post("/transfers")
-    def review_transfer(body: Transfer, session: SessionHeader):
+    def review_transfer(body: Transfer, request: Request, session: SessionHeader,
+                        authorization: str | None = Header(default=None)):
         with lock:
             account = find(session)
             recipient = account["beneficiaries"].get(body.beneficiary_id)
@@ -160,12 +161,14 @@ def bank_router(demo_enabled, assess):
             events = [{"event_type": event["event_type"], "hours_ago": hours}
                       for event in account["events"]
                       if 0 <= (hours := (now - datetime.fromisoformat(event["occurred_at"])).total_seconds() / 3600) < 72]
+            loopback = bool(request.client and request.client.host in {"127.0.0.1", "::1", "localhost"})
+            profile = personal_profile(authorization, loopback) if personal_profile else None
             result = assess({
                 "layer1": {"transaction_type": "PAY", "payee_upi_id": recipient["upi_id"],
                            "amount": float(Decimal(body.amount_minor) / 100),
                            "note": "", "is_new_beneficiary": recipient["introduced_in_demo"]},
                 "layer2": {"events": events},
-            })
+            }, profile)
             # Only completed debits to this newly introduced recipient qualify.
             recent_small_payment = next((
                 row for row in reversed(account["statement"])

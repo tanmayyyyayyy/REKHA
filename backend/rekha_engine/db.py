@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Integer, JSON, String, create_engine
+from sqlalchemy import DateTime, Integer, JSON, String, UniqueConstraint, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./rekha_local.db")
@@ -107,4 +107,16 @@ class UserRow(Base):
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
     )
     last_login: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class FinancialProfileRow(Base):
+    __tablename__ = "financial_profiles"
+    __table_args__ = (UniqueConstraint("owner_uid", "version", name="uq_financial_profile_owner_version"),)
+
+    profile_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_uid: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    schema_version: Mapped[str] = mapped_column(String(16), nullable=False, default="1.0")
+    summary: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 

@@ -31,6 +31,10 @@ def test_totals_and_chart_series_reconcile():
     assert sum(item["count"] for item in data["frequency"]["daily"]) == data["count"]
     assert sum(item["amount"] for item in data["categories"]) == data["debit"]
     assert data["balances"][0]["balance"] == 490000
+    assert data["categories_by_month"][0]["categories"][0]["name"] == "Food & dining"
+    assert data["outgoing_amount_stats"]["count"] == 4
+    assert data["recipients"][0]["last_payment_date"] == "2026-03-02"
+    assert sum(item["count"] for item in data["payment_amount_distribution"]) == 4
 
 
 def test_percentiles_and_monetary_precision():
@@ -40,7 +44,10 @@ def test_percentiles_and_monetary_precision():
                                                 tx(2, "2026-01-02", "credit", 10002)]))
     assert data["amount_stats"] == {"mean": 10002, "median": 10002, "min": 10001, "max": 10002}
     assert data["outgoing_percentiles"] == {"p90": 10001, "p95": 10001, "p99": 10001}
-    assert data["amount_percentiles"] == {"p90": 10002, "p95": 10002, "p99": 10002}
+    assert data["amount_percentiles"] == {"p25": 10001, "p50": 10002, "p75": 10002,
+                                           "p90": 10002, "p95": 10002, "p99": 10002}
+    assert data["expenditure_averages"]["active_days"] == 1
+    assert data["expenditure_averages"]["daily_active_period_mean_minor"] == 10001
 
 
 def test_inclusive_date_and_category_filters():

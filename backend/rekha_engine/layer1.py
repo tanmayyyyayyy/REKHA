@@ -12,6 +12,8 @@ from .config import (
     RISKY_QR_DESTINATIONS,
     SUSPICIOUS_COLLECT_KEYWORDS,
     SUSPICIOUS_FREQUENCY_COUNT,
+    EXTREME_PERSONAL_AMOUNT_MULTIPLIER,
+    MIN_PERSONAL_AMOUNT_HISTORY,
     UNUSUAL_AMOUNT_MULTIPLIER,
 )
 
@@ -68,6 +70,7 @@ class Layer1Request:
     note: str = ""
     qr_link: str | None = None
     user_median_amount: float = 2500.0
+    user_amount_history_count: int = 0
     is_new_beneficiary: bool = True
     new_payee_tx_count_1h: int = 1
     active_unknown_call: bool = False  # opt-in, adds 0 points
@@ -150,6 +153,14 @@ def assess_layer1(req: Layer1Request) -> Layer1Result:
         factors.append("Unusual amount")
         conditions.append("UNUSUAL_AMOUNT (+15)")
         explanation_parts.append("The amount is more than 3x your usual median payment.")
+        if (req.user_amount_history_count >= MIN_PERSONAL_AMOUNT_HISTORY and
+                amount > req.user_median_amount * EXTREME_PERSONAL_AMOUNT_MULTIPLIER):
+            base_score += 15
+            factors.append("Very large relative to personal history")
+            conditions.append("EXTREME_PERSONAL_AMOUNT (+15)")
+            explanation_parts.append(
+                "The amount is more than 10x the median from a sufficiently covered personal payment history."
+            )
 
     # 5. Suspicious frequency (3+ payments to new payees in 1 hour) (+15)
     if req.new_payee_tx_count_1h >= SUSPICIOUS_FREQUENCY_COUNT:

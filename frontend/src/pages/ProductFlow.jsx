@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import Tesseract from "tesseract.js";
-import { Html5Qrcode } from "html5-qrcode";
 import { QrCode, ShieldAlert, CheckCircle2, Share2, Clock, Volume2 } from "lucide-react";
 import SidebarLayout from "../components/SidebarLayout";
 
@@ -860,6 +858,7 @@ export function ProductHome() {
     setScanning(true);
     setTimeout(async () => {
       try {
+        const { Html5Qrcode } = await import("html5-qrcode");
         const scanner = new Html5Qrcode("qr-reader");
         qrRef.current = scanner;
         const onScan = async (decodedText) => {
@@ -1293,6 +1292,7 @@ export function ProductHome() {
                     setOcrLoading(true);
                     setMsgResult(null);
                     try {
+                      const { default: Tesseract } = await import("tesseract.js");
                       const { data } = await Tesseract.recognize(file, "eng+hin");
                       if (data?.text?.trim()) setMsgText(data.text.trim());
                     } finally {

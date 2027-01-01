@@ -7,6 +7,7 @@ import os
 import time
 import uuid
 from dataclasses import asdict
+from decimal import Decimal
 from threading import Lock
 from typing import Any
 
@@ -43,6 +44,9 @@ from rekha_engine.coercion_dna import counterfactual_explanations
 from rekha_engine.scam_graph import build_scam_graph
 from rekha_engine.payment_context import payment_context
 from rekha_engine.analytics_routes import router as analytics_router
+from rekha_engine.profile_routes import router as profile_router
+from rekha_engine.financial_profile import retrieve_profile
+from rekha_engine.v2_flags import V2Flags
 from rekha_engine.partner import (
     PartnerContext,
     check_idempotency,
@@ -59,6 +63,7 @@ app = FastAPI(
     description="Dual-layer explainable fraud intelligence, Silent Guardian workflow, Partner API (/v1), and SHA-256 Duty-of-Care Ledger.",
 )
 app.include_router(analytics_router)
+app.include_router(profile_router)
 
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
 
@@ -493,9 +498,12 @@ def api_assess_layer2(payload: Layer2Payload) -> dict[str, Any]:
     return data
 
 
-@app.post("/api/assess/fused")
-def api_assess_fused(payload: FusedPayload) -> dict[str, Any]:
-    l1 = assess_layer1(Layer1Request(**payload.layer1.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events", "lang"})))
+def _assess_fused(payload: FusedPayload, personal_profile: dict[str, Any] | None = None) -> dict[str, Any]:
+    layer1_data = payload.layer1.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events", "lang"})
+    if personal_profile:
+        layer1_data["user_median_amount"] = personal_profile["median_amount"]
+        layer1_data["user_amount_history_count"] = personal_profile["history_count"]
+    l1 = assess_layer1(Layer1Request(**layer1_data))
     events = [SequenceEvent(**e.model_dump()) for e in payload.layer2.events]
     l2 = assess_layer2(
         Layer2Request(
@@ -531,9 +539,33 @@ def api_assess_fused(payload: FusedPayload) -> dict[str, Any]:
     return result
 
 
-app.include_router(bank_router(
-    lambda: DEMO_MODE, lambda payload: api_assess_fused(FusedPayload.model_validate(payload))
-))
+@app.post("/api/assess/fused")
+def api_assess_fused(payload: FusedPayload) -> dict[str, Any]:
+    return _assess_fused(payload)
+
+
+def bank_payment_profile(authorization: str | None, loopback: bool) -> dict[str, Any] | None:
+    if not authorization or not loopback or not V2Flags.from_env().payment_insights:
+        return None
+    user = get_current_user(authorization)
+    if user.role not in ("payer", "admin"):
+        raise HTTPException(status_code=403, detail="A REKHA payer account is required for personal history scoring")
+    profile = retrieve_profile(user.uid)
+    if not profile:
+        return None
+    outgoing = profile.get("summary", {}).get("outgoing_amount_stats", {})
+    median_minor = outgoing.get("median")
+    history_count = outgoing.get("count", 0)
+    if not isinstance(median_minor, (int, float)) or median_minor <= 0 or not isinstance(history_count, int):
+        return None
+    return {"median_amount": float(Decimal(str(median_minor)) / 100), "history_count": history_count}
+
+
+def assess_lakshman(payload: dict[str, Any], personal_profile: dict[str, Any] | None = None) -> dict[str, Any]:
+    return _assess_fused(FusedPayload.model_validate(payload), personal_profile)
+
+
+app.include_router(bank_router(lambda: DEMO_MODE, assess_lakshman, bank_payment_profile))
 
 
 @app.post("/api/decision")
