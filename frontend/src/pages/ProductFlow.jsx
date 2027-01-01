@@ -1127,7 +1127,18 @@ export function ProductHome() {
               </div>
 
               <details className="rounded-lg border border-slate-200 p-3">
-                <summary className="cursor-pointer font-semibold">{lang === "hi" ? "संदेश या इनवॉइस जांचें" : "Compare a message or invoice"}</summary>
+                <summary className="cursor-pointer font-semibold">
+                  {({
+                    en: "Compare a message or invoice",
+                    hi: "संदेश या इनवॉइस जांचें",
+                    bn: "মেসেজ বা ইনভয়েস তুলনা করুন",
+                    ta: "செய்தி அல்லது இன்வாய்ஸை ஒப்பிடு",
+                    te: "సందేశం లేదా ఇన్‌వాయిస్ పోల్చండి",
+                    gu: "સંદેશ અથવા ઇનવોઇસ સરખાવો",
+                    kn: "ಸಂದೇಶ ಅಥವಾ ಇನ್‌ವಾಯ್ಸ್ ಹೋಲಿಸಿ",
+                    mr: "संदेश किंवा इनव्हॉइस तपासा",
+                  })[lang] || "Compare a message or invoice"}
+                </summary>
                 <label className="mt-3 block text-sm font-medium">
                   {lang === "hi" ? "भुगतान या रिफंड संदेश" : "Payment or refund message"}
                   <textarea maxLength={2000} value={requestMessage} onChange={event => setRequestMessage(event.target.value)}
