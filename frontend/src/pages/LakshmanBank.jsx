@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Building2, Landmark, ListChecks, ShieldCheck, Users, Wallet } from "lucide-react";
 import "./LakshmanBank.css";
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:8000") + "/api/lakshman";
+const PaymentFinancialInsights = lazy(() => import("./PaymentFinancialInsights.jsx"));
+const paymentInsightsEnabled = import.meta.env.VITE_REKHA_V2_FINANCIAL_PROFILE === "true" &&
+  import.meta.env.VITE_REKHA_V2_PAYMENT_INSIGHTS === "true";
 const STORAGE_KEY = "lakshman-demo-session";
 const INR = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
 const money = (paise) => INR.format(paise / 100);
@@ -116,6 +119,9 @@ export default function LakshmanBank() {
   const reviewDecision = review?.decision;
   const payees = Object.entries(account?.beneficiaries || {});
   const activePayee = account?.beneficiaries[review?.beneficiary_id || beneficiary];
+  const selectedPayee = account?.beneficiaries[beneficiary];
+  let enteredAmountMinor = null;
+  try { enteredAmountMinor = parseAmount(amount); } catch { /* The insights panel explains invalid input without blocking review. */ }
   const navTo = (page) => {
     setSection(page);
     setError("");
@@ -215,6 +221,9 @@ export default function LakshmanBank() {
                   {payees.map(([id, item]) => <option key={id} value={id}>{item.name} · {item.upi_id}</option>)}
                 </select></label>
                 <label>Amount (₹)<input required inputMode="decimal" value={amount} onChange={event => {setAmount(event.target.value); clearReview();}} /></label>
+                {paymentInsightsEnabled && <Suspense fallback={<p role="status">Opening financial insights…</p>}>
+                  <PaymentFinancialInsights amountMinor={enteredAmountMinor} recipientName={selectedPayee?.name || ""} />
+                </Suspense>}
                 <button disabled={busy}>Review transfer with REKHA</button>
               </form>
               <section className="lk-card lk-risk" aria-live="polite">
@@ -240,6 +249,10 @@ export default function LakshmanBank() {
                       {independently_verified: verified}, "Simulated transfer recorded in your statement.");
                     setSection("statement");
                   })}>Confirm simulated transfer</button>}
+                  <button className="lk-secondary" disabled={busy} onClick={() => {
+                    clearReview();
+                    setMessage("Transfer review canceled. No simulated transfer was recorded.");
+                  }}>Cancel transfer</button>
                 </>}
               </section>
             </div>}

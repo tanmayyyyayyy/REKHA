@@ -28,6 +28,16 @@ def test_financial_analytics_requires_v2_and_statement_import():
     assert not V2Flags.from_env({"REKHA_V2_FINANCIAL_ANALYTICS": "true"}).financial_analytics
 
 
+def test_financial_profile_requires_its_flag_and_statement_import():
+    flags = V2Flags.from_env({"REKHA_V2_ENABLED": "true", "REKHA_V2_STATEMENT_IMPORT": "true",
+                              "REKHA_V2_FINANCIAL_PROFILE": "true", "REKHA_V2_PAYMENT_INSIGHTS": "true"})
+    assert flags.financial_profile
+    assert flags.payment_insights
+    assert not V2Flags.from_env({"REKHA_V2_FINANCIAL_PROFILE": "true"}).financial_profile
+    assert not V2Flags.from_env({"REKHA_V2_ENABLED": "true", "REKHA_V2_STATEMENT_IMPORT": "true",
+                                 "REKHA_V2_PAYMENT_INSIGHTS": "true"}).payment_insights
+
+
 def test_transaction_money_and_optional_timestamp():
     payload = {
         "transaction_id": "txn_demo01", "subject_ref": "sub_demo01",

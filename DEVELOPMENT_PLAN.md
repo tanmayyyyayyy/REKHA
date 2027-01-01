@@ -19,7 +19,77 @@ with statement flags enabled passed. Vite reports existing large bundles over
 500 kB. One Starlette test-client deprecation warning remains.
 
 See `docs/financial-analytics.md` for local startup, data interpretation and
-manual test steps. Phase 2 is the current phase.
+manual test steps.
+
+## Phase 3A — Personal Financial Behaviour Analytics
+
+Implemented as an additive descriptive profile over validated statement rows.
+The backend calculates amount statistics and P25/P50/P75/P90/P95/P99, active
+debit-day and debit-week means, monthly category totals, recipient amount
+summaries, channel amount summaries, and existing cash flow, frequency,
+balance, recurrence, category and completeness series. Saved profiles store
+aggregate and recipient summaries in owner-scoped, schema-versioned records;
+each refresh creates a new monotonically numbered version. Authenticated
+customers can retrieve a version or delete all of their saved versions. New
+routes are local-loopback-only and controlled by the
+`REKHA_V2_FINANCIAL_PROFILE` flag. No transaction classification, trust label,
+risk score, or payment decision was added.
+
+The frontend extends the existing statement analytics page with profile
+generation, refresh, retrieval and deletion controls; month-wise category
+comparisons; recipient/channel amount summaries; and plain-language
+explanations of percentiles and active-period spending averages. Existing date
+filters, search, history, PDF export and balance/chart views remain available.
+The browser vault retains row-level history. Saved summaries retain aggregates
+and opaque owner-scoped recipient references, not recipient names. The local
+database still needs a protected user directory; database-at-rest encryption
+is not implemented by this phase.
+
+Files changed: `backend/rekha_engine/financial_analytics.py`, `db.py`,
+`v2_flags.py`, `main.py`; new `financial_profile.py`, `profile_routes.py`, and
+Alembic migration `0002_financial_profiles.py`; tests in
+`test_financial_analytics.py`, `test_financial_profile.py`, and
+`test_v2_contracts.py`; `frontend/src/pages/FinancialAnalytics.jsx` and `.css`,
+`frontend/src/financial-analytics/report.js`; `.env.example` and
+`docs/financial-analytics.md`.
+
+Verification: 58 backend tests passed; 10 frontend tests passed; Vite production
+build passed. The build retains the existing large-chunk warning. The backend
+test run retains the Starlette/httpx TestClient deprecation warning. Manual
+verification steps are in `docs/financial-analytics.md`.
+
+## Phase 3B — Customer Payment Financial Insights
+
+Implemented a reusable `PaymentFinancialInsights` card on the Lakshman Bank
+simulated transfer form. It displays the current amount beside historical
+outgoing median and mean, average monthly debit and proposed amount share,
+outgoing amount distribution, exact recipient payment count/total/last date,
+statement dates and profile update time. Missing profiles link to the existing
+statement page. Profiles older than 30 days show a refresh link. The component
+is informational and leaves payment review and confirmation logic unchanged.
+
+Saved profile recipient names were reviewed and removed from persisted summary
+versions. Owner-scoped HMAC references are stored instead. An authenticated
+loopback endpoint receives only the entered recipient name and returns that
+one recipient's count, aggregate total and last date; it does not receive
+statement rows. The recipient reference key is controlled by
+`REKHA_PROFILE_RECIPIENT_KEY`. Preview profiles are redacted and backfilled on
+retrieval. Payment insights use separate backend and frontend feature flags
+and disappear when either is disabled.
+
+The QR scanner and screenshot OCR imports are dynamic so their libraries load
+on demand. The statement workspace and analytics page remain route lazy. Files
+changed include backend analytics/profile routes and tests,
+`frontend/src/pages/LakshmanBank.jsx`, `ProductFlow.jsx`,
+`FinancialAnalytics.jsx`, new `PaymentFinancialInsights.jsx` and CSS,
+`frontend/src/payment-insights/`, `frontend/package.json`, `.env.example`, and
+`docs/financial-analytics.md`.
+
+Verification: 59 backend tests passed; 15 frontend tests passed; production
+build passed without the previous >500 kB JavaScript chunk warning. The
+standalone PDF worker remains a separate 1.27 MB asset. The existing Starlette/httpx
+TestClient deprecation warning remains. Phase 3B is complete; no later phase
+has started.
 
 ## Phase 0 baseline
 

@@ -5,6 +5,9 @@
 .fa-muted { color:#536a73; font-size:.9rem; }
 .fa-login,.fa-filters { background:#eff7f6; border:1px solid #cce2df; border-radius:.9rem; padding:1rem; margin:1rem 0; }
 .fa-login { display:grid; gap:.7rem; }
+.fa-profile-status,.fa-profile-actions { display:grid; gap:.55rem; padding:1rem; margin:.8rem 0; border-radius:.8rem; background:#eff7f6; border:1px solid #cce2df; }
+.fa-profile-status .fa-page { justify-content:flex-start; }
+.statement-shell .fa-dashboard button.fa-secondary { color:#17423d; background:#fff; border:1px solid #b6d5d0; }
 .statement-shell .fa-dashboard .fa-filters label,.statement-shell .fa-dashboard .fa-login label { width:auto; }
 .statement-shell .fa-dashboard .fa-consent { display:flex; align-items:center; gap:.5rem; }
 .statement-shell .fa-dashboard .fa-filters input,.statement-shell .fa-dashboard select { width:auto; }

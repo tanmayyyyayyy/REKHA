@@ -13,6 +13,8 @@ class V2Flags:
     multimodal_scanner: bool = False
     recovery_centre: bool = False
     financial_analytics: bool = False
+    financial_profile: bool = False
+    payment_insights: bool = False
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "V2Flags":
@@ -29,4 +31,6 @@ class V2Flags:
             multimodal_scanner=active and enabled("MULTIMODAL_SCANNER"),
             recovery_centre=active and enabled("RECOVERY_CENTRE"),
             financial_analytics=active and enabled("STATEMENT_IMPORT") and enabled("FINANCIAL_ANALYTICS"),
+            financial_profile=active and enabled("STATEMENT_IMPORT") and enabled("FINANCIAL_PROFILE"),
+            payment_insights=active and enabled("STATEMENT_IMPORT") and enabled("FINANCIAL_PROFILE") and enabled("PAYMENT_INSIGHTS"),
         )
