@@ -165,3 +165,39 @@ All REKHA_V2 flags default off. Read them at process startup when wiring future 
 | Private file exclusions | Git check-ignore matched representative statement, spreadsheet, report, attachment and incident filenames. Docker context exclusions were inspected. Docker builds were not run. |
 
 Regenerate contracts from the repository root with python backend/scripts/export_v2_schemas.py. Run backend tests from backend with python -m pytest -q. Use npm ci and npm run build from frontend. The baseline warnings are unchanged and are not test failures.
+
+## Phase 3C — payment assessment reliability and explainability
+
+### Audit result
+
+See `docs/phase-3c-diagnostic.md` for the root-cause audit. The two consumer flows had different sources of amount history: Lakshman consumed a statement-profile median, while `/api/checks` used previous REKHA checks and a generic ₹2,500 default. A passed check was incorrectly treated as if a payment had completed. Lakshman ignored profile freshness/coverage and several aggregates; message/QR evidence was isolated to the other flow. The layered score is a rule heuristic, not a calibrated probability. The former extreme-amount increment double-counted one observation at an unvalidated 10x cutoff.
+
+### Implemented
+
+- Added aggregate-only, owner-scoped statement context to both customer assessment routes. Only a fresh (`<=30` days), `descriptive` profile with a valid outgoing median is used in the existing amount rule. Missing, limited, stale, disabled, signed-out, and local-only states are reported explicitly.
+- Added historical P95 as a separate amount-pattern observation and accessible red customer warning. It does not alter the score or claim a scam. Removed the duplicated `+15` extreme amount rule.
+- Prevented REKHA checks from acting as completed bank payments, derived no familiarity from prior checks, and stopped trusting client-supplied median in `/api/checks`.
+- Kept direct synthetic watchlist, risky-QR, suspicious-collect, submitted-message, coercion-answer and 72-hour event evidence visible even when an amount score is low. The local message phrase scanner is connected to `/api/checks`; evidence returns matched phrases but not the raw message.
+- Validated positive finite amounts, fixed decimal input, and added an additive `amount_minor` migration for exact paise persistence. Existing integer-rupee checks are backfilled to the equivalent paise value; no rows are deleted.
+- Bound owner-authenticated Lakshman sessions to a payer UID, checked the owner at read/review/confirm, and required fresh assessment when profile version/state changes before simulated confirmation.
+- Added English/Hindi assessment context in Lakshman and updated ProductFlow message/P95 text. Added scenario and API integration tests plus an isolated latency script.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Full backend suite | 74 passed, 0 failed; one existing Starlette/httpx TestClient deprecation warning. |
+| Full frontend suite | 16 passed, 0 failed. |
+| Production frontend build | Passed with Vite in 9.82s. Existing PDF worker asset is 1.27 MB; analytics and statement-import page code are separate chunks. |
+| Database migration | Local development DB advanced additively from `0002_financial_profiles` to `0003_payment_check_amount_minor (head)`. No rows were deleted. |
+| Synthetic `/api/checks` latency | 80 in-process requests, median 22.780 ms, p95 31.801 ms. |
+| Synthetic Lakshman review latency | 80 in-process requests, median 16.773 ms, p95 22.244 ms. |
+| Diff whitespace check | `git diff --check` passed; Git reported only existing LF-to-CRLF normalization notices. |
+
+Latency command: `python scripts/phase3c_latency.py` from `backend`. It creates a temporary SQLite file and uses fictional payloads. Lakshman samples stay within the simulation's existing 100-review cap. These are local in-process TestClient measurements on this development machine, not hosted-network or production latency.
+
+The detailed before/after scenario table and manual walkthrough are in `docs/phase-3c-assessment.md`. The root-cause and file-level audit are in `docs/phase-3c-diagnostic.md`.
+
+### Remaining constraints
+
+The score remains unvalidated rule logic; a P95 observation is descriptive only. The general check flow cannot exactly match hashed statement recipient names because it does not have a trusted name mapping. Neither payment flow can verify real banks, devices, recipient ownership or UPI status. Lakshman remains a process-local simulation. No real payment was executed and no datasets/models were added.

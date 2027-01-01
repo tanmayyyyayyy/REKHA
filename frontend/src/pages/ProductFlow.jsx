@@ -31,7 +31,7 @@ const COPY = {
     checkBtn: "Check payment",
     checking: "Checking...",
     dontPay: "Don't pay yet",
-    lowRisk: "No warning signs found. Still confirm who you are paying.",
+    lowRisk: "No configured warning rule matched. This is not a safety guarantee; still confirm who you are paying.",
     dontPayShort: "Don't pay",
     noWarnShort: "No warning signs",
     policeBankTip: "If they claim to be police or a bank: hang up, call 1930.",
@@ -87,7 +87,7 @@ const COPY = {
     checkBtn: "पेमेंट जांचें",
     checking: "जांच हो रही है...",
     dontPay: "अभी भुगतान न करें",
-    lowRisk: "कोई चेतावनी संकेत नहीं मिला। फिर भी पुष्टि करें कि आप किसे भुगतान कर रहे हैं।",
+    lowRisk: "कोई निर्धारित चेतावनी नियम लागू नहीं हुआ। यह सुरक्षा की गारंटी नहीं है; फिर भी पुष्टि करें कि आप किसे भुगतान कर रहे हैं।",
     dontPayShort: "भुगतान न करें",
     noWarnShort: "कोई चेतावनी नहीं",
     policeBankTip: "अगर वे पुलिस या बैंक होने का दावा करते हैं: फोन काटें, 1930 पर कॉल करें।",
@@ -462,6 +462,8 @@ const REASON_COPY = {
     NEW_PAYEE: "You have not paid this recipient before.",
     RISKY_QR: "This QR destination is flagged as risky.",
     HIGH_AMOUNT: "This amount is much higher than you usually pay.",
+    HISTORICAL_P95_AMOUNT: "This amount is above the 95th-percentile reference in your saved statement history. This is an amount-pattern comparison, not proof of a scam. Verify the amount and recipient independently.",
+    SUSPICIOUS_MESSAGE_LANGUAGE: "The message you submitted contains phrases from REKHA’s rule-based scam/coercion list. It may be a false positive; verify the sender through a trusted channel.",
     HIGH_FREQUENCY: "Multiple payments to new payees in the last hour.",
     FD_LIQUIDATION: "A fixed deposit was broken recently.",
     NEW_BENEFICIARY: "A new payee was added recently.",
@@ -639,6 +641,8 @@ const REASON_COPY = {
     NEW_PAYEE: "आपने इस प्राप्तकर्ता को पहले भुगतान नहीं किया है।",
     RISKY_QR: "यह QR गंतव्य जोखिम भरा है।",
     HIGH_AMOUNT: "यह रकम आपके आम भुगतान से बहुत ज़्यादा है।",
+    HISTORICAL_P95_AMOUNT: "यह रकम आपके सहेजे स्टेटमेंट के 95वें पर्सेंटाइल संदर्भ से अधिक है। यह रकम के पैटर्न की तुलना है, स्कैम का प्रमाण नहीं। रकम और प्राप्तकर्ता की स्वतंत्र रूप से पुष्टि करें।",
+    SUSPICIOUS_MESSAGE_LANGUAGE: "आपके दिए संदेश में REKHA की नियम-आधारित स्कैम/दबाव सूची के शब्द हैं। गलत चेतावनी भी हो सकती है; भरोसेमंद माध्यम से भेजने वाले की पुष्टि करें।",
     HIGH_FREQUENCY: "पिछले एक घंटे में नए प्राप्तकर्ताओं को कई भुगतान किए गए हैं।",
     FD_LIQUIDATION: "हाल ही में एक फिक्स्ड डिपॉजिट तोड़ा गया है।",
     NEW_BENEFICIARY: "हाल ही में एक नया प्राप्तकर्ता जोड़ा गया है।",
@@ -666,6 +670,8 @@ const SOURCES = {
   sandbox_watchlist: ["Demo watchlist", "डेमो निगरानी सूची"],
   user_report: ["Your answer", "आपका जवाब"],
   payment_input: ["Payment check", "भुगतान जांच"],
+  statement_profile: ["Saved statement profile", "सहेजी गई स्टेटमेंट प्रोफ़ाइल"],
+  submitted_message: ["Submitted message", "दिया गया संदेश"],
 };
 const ANSWERS = { ACTIVE_CALL: "callReason", TOLD_KEEP_SECRET: "secretReason", ASKED_SCREEN_SHARE: "screenReason" };
 
@@ -909,7 +915,7 @@ export function ProductHome() {
           transaction_type: isQrLink ? "QR" : txType,
           payee_upi_id: isQrLink ? "" : upiInput.trim(),
           qr_link: isQrLink ? upiInput.trim() : null,
-          amount: Number(amount.replace(/[^0-9]/g, "")) || 0,
+          amount: Number(amount) || 0,
           note,
           request_message: requestMessage,
           invoice_payee: invoicePayee,
@@ -1061,11 +1067,12 @@ export function ProductHome() {
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 font-semibold text-[#151A2D]/70">₹</span>
                     <input
                       required={!hasQrAmount}
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
+                      type="number"
+                      inputMode="decimal"
+                      min="0.01"
+                      step="0.01"
                       value={amount}
-                      onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ""))}
+                      onChange={(e) => setAmount(e.target.value)}
                       className="w-full pl-7 pr-3 py-2.5 rounded-lg border border-[#151A2D]/20 tabular-nums focus:outline-none focus:border-[#151A2D]"
                     />
                   </div>
@@ -1146,8 +1153,13 @@ export function ProductHome() {
                     </div>
                   )}
                   <ul className="space-y-1 text-sm text-[#151A2D]/85 list-disc pl-4">
-                    {evidence.map(({ code, text, label, message_excerpt, invoice_payee, payment_payee }) => (
-                      <li key={code}><span className="mr-2 rounded bg-white px-2 py-0.5 text-xs font-semibold">{label}</span>{text}
+                    {evidence.map(({ code, text, label, message_excerpt, invoice_payee, payment_payee, current_amount_minor, historical_p95_minor }) => (
+                      <li key={code} role={code === "HISTORICAL_P95_AMOUNT" ? "note" : undefined}
+                        className={code === "HISTORICAL_P95_AMOUNT" ? "rounded border border-[#B91C1C]/35 bg-[#B91C1C]/5 p-2 text-[#8A1C16]" : ""}>
+                        <span className="mr-2 rounded bg-white px-2 py-0.5 text-xs font-semibold">{label}</span>{text}
+                        {code === "HISTORICAL_P95_AMOUNT" && current_amount_minor != null && historical_p95_minor != null && <div className="mt-1 text-xs">
+                          {lang === "hi" ? "प्रस्तावित रकम " : "Proposed amount "}₹{(current_amount_minor / 100).toLocaleString("en-IN")} · {lang === "hi" ? "ऐतिहासिक संदर्भ " : "historical reference "}₹{(historical_p95_minor / 100).toLocaleString("en-IN")}
+                        </div>}
                         {message_excerpt && <div className="mt-1"><q>{message_excerpt}</q><p>Payment direction: outgoing</p></div>}
                         {invoice_payee && <div className="mt-1"><p>Original invoice: {invoice_payee}</p><p>Payment destination: {payment_payee}</p></div>}
                       </li>
@@ -1169,6 +1181,19 @@ export function ProductHome() {
                       ? (lang === "hi" ? "सिम्युलेटेड बैंक इतिहास शामिल है।" : "This check includes simulated bank history.")
                       : (lang === "hi" ? "बैंक इतिहास उपलब्ध नहीं है।" : "Bank history unavailable.")}
                   </p>
+                  {result.assessment_context && <p className="text-xs text-slate-700" role="note">
+                    {lang === "hi" ? "स्टेटमेंट प्रोफ़ाइल: " : "Statement profile: "}
+                    {result.assessment_context.profile?.status === "available"
+                      ? (lang === "hi" ? "ताज़ा और तुलना में इस्तेमाल हुई।" : "current and used for the amount comparison.")
+                      : result.assessment_context.profile?.status === "outdated"
+                        ? (lang === "hi" ? "पुरानी; वर्तमान तुलना में इस्तेमाल नहीं हुई।" : "outdated and not used as a current amount baseline.")
+                        : result.assessment_context.profile?.status === "limited"
+                          ? (lang === "hi" ? "सीमित; वर्तमान तुलना में इस्तेमाल नहीं हुई।" : "limited and not used as an amount baseline.")
+                          : result.assessment_context.profile?.status === "disabled"
+                            ? (lang === "hi" ? "सुविधा बंद है।" : "feature disabled.")
+                            : (lang === "hi" ? "उपलब्ध नहीं।" : "unavailable.")}
+                    {lang === "hi" ? " नियम-आधारित स्कोर संभावना नहीं है और इस जांच में लाइव बैंक या डिवाइस की पुष्टि शामिल नहीं है।" : " The rule score is not a probability; this check has no live bank or device verification."}
+                  </p>}
                   {result.dont_pay_yet && (
                     <button type="button" onClick={() => setPaused(true)} disabled={paused}
                       className="w-full rounded-xl bg-[#CF3A36] py-3 text-sm font-semibold text-white disabled:opacity-60">

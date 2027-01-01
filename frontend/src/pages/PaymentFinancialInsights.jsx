@@ -77,9 +77,12 @@ export default function PaymentFinancialInsights({ amountMinor, recipientName })
     {profile && insights.state === "ready" && <>
       <p className="pfi-payment">Current payment <strong>{money(insights.amountMinor)}</strong>
         {recipientName?.trim() && <span>to {recipientName.trim()}</span>}</p>
-      {insights.aboveHistoricalAverage && <div className="pfi-history-alert" role="status">
+      {insights.aboveHistoricalP95 ? <div className="pfi-history-alert pfi-history-alert--outlier" role="status">
+        <strong>Personal history alert: this exceeds your historical 95th-percentile payment.</strong>
+        <span>Your statement’s 95th-percentile reference is {money(insights.historicalP95Minor)} across {insights.historicalSampleCount} outgoing payments. This is an amount-pattern comparison, not proof of a scam. Verify the recipient and reason before confirming.</span>
+      </div> : insights.aboveHistoricalAverage && <div className="pfi-history-alert" role="status">
         <strong>Review: this is above your historical average outgoing payment.</strong>
-        <span>It is about {insights.averageMultiple}× your average of {money(insights.historicalMeanMinor)} across {insights.historicalSampleCount} outgoing payments. Check the recipient and reason before continuing.</span>
+        <span>It is about {insights.averageMultiple}× your average of {money(insights.historicalMeanMinor)} across {insights.historicalSampleCount} outgoing payments. This comparison is descriptive; verify the recipient and reason before continuing.</span>
       </div>}
       <div className="pfi-comparison" role="img" aria-label={`Current payment ${money(insights.amountMinor)} compared with historical median ${money(insights.historicalMedianMinor)}`}>
         {[{ label: "Current payment", value: insights.amountMinor, color: "current" },
@@ -113,6 +116,6 @@ export default function PaymentFinancialInsights({ amountMinor, recipientName })
       <footer>Profile covers {insights.profileStart || "unknown start"} to {insights.profileEnd || "unknown end"} · last updated {insights.generatedAt ? new Date(insights.generatedAt).toLocaleString() : "unavailable"}</footer>
       {insights.isOutdated && <p className="pfi-refresh">Refresh from your unlocked encrypted statement vault on <Link to="/statements">My Financial Profile</Link>.</p>}
     </>}
-    <p className="pfi-disclaimer">This personal-history alert is descriptive. It does not change the separate transfer decision or block a simulated payment.</p>
+    <p className="pfi-disclaimer">The amount comparison and rule-based risk result are separate. The risk score is not a calibrated fraud probability; this local demo cannot verify a recipient or guarantee a safe payment.</p>
   </section>;
 }

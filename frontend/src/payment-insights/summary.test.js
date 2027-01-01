@@ -54,3 +54,16 @@ test("detects outdated profiles and updated amount inputs without stale comparis
   assert.equal(result.monthlySharePercent, 35);
   assert.equal(result.isOutdated, true);
 });
+
+test("flags a current amount above a reliable statement P95 as a separate descriptive observation", () => {
+  const now = Date.parse("2026-12-10T00:00:00Z");
+  const reliable = { ...profile, reliability: { level: "descriptive" },
+    summary: { ...profile.summary, outgoing_percentiles: { p95: 45000 } } };
+  const result = paymentInsightSummary(reliable, 50000, "Cafe", null, now);
+  assert.equal(result.aboveHistoricalP95, true);
+  assert.equal(result.historicalP95Minor, 45000);
+  assert.equal(result.aboveHistoricalAverage, true);
+
+  const smallSample = paymentInsightSummary({ ...reliable, reliability: { level: "limited" } }, 50000, "Cafe", null, now);
+  assert.equal(smallSample.aboveHistoricalP95, false);
+});
