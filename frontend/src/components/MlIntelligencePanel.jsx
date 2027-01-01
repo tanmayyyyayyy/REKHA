@@ -1,0 +1,266 @@
+import { useEffect, useState } from "react";
+
+const API = import.meta.env.VITE_API_URL || "";
+
+const BADGE = {
+  CRITICAL: "bg-red-100 text-red-800 border-red-200",
+  HIGH: "bg-amber-100 text-amber-800 border-amber-200",
+  MEDIUM: "bg-yellow-100 text-yellow-800 border-yellow-200",
+  LOW: "bg-emerald-100 text-emerald-800 border-emerald-200",
+  UNKNOWN: "bg-slate-100 text-slate-700 border-slate-200",
+};
+
+export default function MlIntelligencePanel() {
+  const [status, setStatus] = useState(null);
+  const [metricsData, setMetricsData] = useState(null);
+  const [loadError, setLoadError] = useState("");
+
+  const [txForm, setTxForm] = useState({
+    transaction_id: "TXN_DEMO_101",
+    type: "TRANSFER",
+    amount: 150000,
+    oldbalanceOrg: 150000,
+    newbalanceOrig: 0,
+    oldbalanceDest: 0,
+    newbalanceDest: 0,
+    step: 400,
+  });
+  const [pred, setPred] = useState(null);
+  const [predLoading, setPredLoading] = useState(false);
+  const [predError, setPredError] = useState("");
+
+  const [unified, setUnified] = useState(null);
+  const [unifiedLoading, setUnifiedLoading] = useState(false);
+  const [unifiedError, setUnifiedError] = useState("");
+
+  useEffect(() => {
+    Promise.all([
+      fetch(`${API}/api/v1/ml/model/status`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Status ${r.status}`)))),
+      fetch(`${API}/api/v1/ml/model/metrics`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Metrics ${r.status}`)))),
+    ])
+      .then(([s, m]) => {
+        setStatus(s);
+        setMetricsData(m);
+      })
+      .catch((err) => setLoadError(err.message || "Unable to reach ML API."));
+  }, []);
+
+  const runPredict = async () => {
+    setPredLoading(true);
+    setPredError("");
+    try {
+      const res = await fetch(`${API}/api/v1/ml/predict`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(txForm),
+      });
+      if (!res.ok) throw new Error(`Predict failed (${res.status})`);
+      setPred(await res.json());
+    } catch (err) {
+      setPredError(err.message || "Prediction request failed.");
+      setPred(null);
+    } finally {
+      setPredLoading(false);
+    }
+  };
+
+  const runUnified = async () => {
+    setUnifiedLoading(true);
+    setUnifiedError("");
+    try {
+      const res = await fetch(`${API}/api/v1/intelligence/assess`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          transaction_id: txForm.transaction_id,
+          ml_fraud_probability: pred?.fraud_probability ?? null,
+          graph_risk: "UNKNOWN",
+        }),
+      });
+      if (!res.ok) throw new Error(`Unified assess failed (${res.status})`);
+      setUnified(await res.json());
+    } catch (err) {
+      setUnifiedError(err.message || "Unified intelligence request failed.");
+      setUnified(null);
+    } finally {
+      setUnifiedLoading(false);
+    }
+  };
+
+  const metrics = metricsData?.metrics;
+  const shapEntries = Object.entries(metricsData?.shap_mean_abs_importance || {}).slice(0, 6);
+
+  return (
+    <section className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">ML Intelligence (XGBoost + SHAP)</h2>
+          <p className="text-sm text-slate-600">
+            {status?.benchmark_note || "Synthetic PaySim benchmark — not real-world UPI fraud accuracy."}
+          </p>
+        </div>
+        <span
+          className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+            status?.model_loaded ? BADGE.LOW : BADGE.UNKNOWN
+          }`}
+        >
+          {status ? (status.model_loaded ? "Model Loaded (fraud_xgb.json)" : "Model Unavailable") : "Loading…"}
+        </span>
+      </div>
+
+      {loadError && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{loadError}</div>
+      )}
+
+      {metrics && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            ["Precision", metrics.precision],
+            ["Recall", metrics.recall],
+            ["PR-AUC", metrics.pr_auc],
+            ["ROC-AUC", metrics.roc_auc],
+          ].map(([label, val]) => (
+            <div key={label} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
+              <p className="mt-1 text-2xl font-bold text-slate-900">{val}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {shapEntries.length > 0 && (
+        <div>
+          <h3 className="mb-2 text-sm font-semibold text-slate-800">Global SHAP Feature Importance (mean |SHAP|)</h3>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {shapEntries.map(([feat, val]) => (
+              <div key={feat} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                <span className="font-mono text-slate-700">{feat}</span>
+                <span className="font-semibold text-slate-900">{val}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-slate-200 p-4">
+          <h3 className="text-base font-semibold text-slate-900">Transaction Risk Analysis</h3>
+          <p className="mt-1 text-xs text-slate-500">Live POST /api/v1/ml/predict with per-transaction SHAP explanations.</p>
+          <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+            <label className="block">
+              <span className="text-xs text-slate-500">Type</span>
+              <select
+                value={txForm.type}
+                onChange={(e) => setTxForm({ ...txForm, type: e.target.value })}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+              >
+                {["TRANSFER", "CASH_OUT", "PAYMENT", "DEBIT", "CASH_IN"].map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-xs text-slate-500">Amount</span>
+              <input
+                type="number"
+                value={txForm.amount}
+                onChange={(e) => setTxForm({ ...txForm, amount: Number(e.target.value) })}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs text-slate-500">Origin Old Balance</span>
+              <input
+                type="number"
+                value={txForm.oldbalanceOrg}
+                onChange={(e) => setTxForm({ ...txForm, oldbalanceOrg: Number(e.target.value) })}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs text-slate-500">Origin New Balance</span>
+              <input
+                type="number"
+                value={txForm.newbalanceOrig}
+                onChange={(e) => setTxForm({ ...txForm, newbalanceOrig: Number(e.target.value) })}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            onClick={runPredict}
+            disabled={predLoading}
+            className="mt-3 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+          >
+            {predLoading ? "Scoring…" : "Run XGBoost Prediction"}
+          </button>
+
+          {predError && <p className="mt-2 text-sm text-red-600">{predError}</p>}
+          {pred && (
+            <div className="mt-4 space-y-2 rounded-lg bg-slate-50 p-3 text-sm">
+              <div className="flex items-center justify-between">
+                <span>
+                  Fraud Probability:{" "}
+                  <strong>{pred.fraud_probability !== null ? `${(pred.fraud_probability * 100).toFixed(1)}%` : "Unavailable"}</strong>
+                </span>
+                <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${BADGE[pred.risk_level] || BADGE.UNKNOWN}`}>
+                  {pred.risk_level}
+                </span>
+              </div>
+              {Array.isArray(pred.explanations) && pred.explanations.length > 0 && (
+                <ul className="space-y-1 pt-1 text-xs text-slate-700">
+                  {pred.explanations.map((item) => (
+                    <li key={item.feature} className="flex justify-between">
+                      <span className="font-mono">{item.feature}</span>
+                      <span>
+                        {item.impact} ({item.shap_value > 0 ? "+" : ""}
+                        {item.shap_value})
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-slate-200 p-4">
+          <h3 className="text-base font-semibold text-slate-900">Unified Intelligence Engine</h3>
+          <p className="mt-1 text-xs text-slate-500">
+            Consolidates available ML, Call, Graph, and SIM-swap signals (POST /api/v1/intelligence/assess).
+          </p>
+          <button
+            type="button"
+            onClick={runUnified}
+            disabled={unifiedLoading}
+            className="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+          >
+            {unifiedLoading ? "Assessing…" : "Run Unified Assessment"}
+          </button>
+
+          {unifiedError && <p className="mt-2 text-sm text-red-600">{unifiedError}</p>}
+          {unified && (
+            <div className="mt-4 space-y-2 rounded-lg bg-slate-50 p-3 text-sm">
+              <div className="flex items-center justify-between">
+                <span>
+                  Consolidated Risk: <strong>{unified.final_risk}</strong> ({unified.risk_score}/100)
+                </span>
+                <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${BADGE[unified.final_risk] || BADGE.UNKNOWN}`}>
+                  {unified.recommended_action}
+                </span>
+              </div>
+              <p className="text-xs text-slate-700">
+                Human Approval Required: <strong>{unified.human_approval_required ? "Yes (Guardian)" : "No"}</strong>
+              </p>
+              <p className="text-xs text-slate-500">
+                Unavailable signals (Call deepfake, Telecom SIM-swap, live Neo4j graph) are treated as unavailable—not negative findings.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+

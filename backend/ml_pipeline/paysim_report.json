@@ -1,0 +1,35 @@
+{
+  "dataset": "external_csv (PS_20174392719_1491204439457_log.csv, n=6362620)",
+  "is_synthetic": false,
+  "models": {
+    "transaction_only": {
+      "precision": 0.0013,
+      "recall": 0.9981,
+      "fpr": 0.9999
+    },
+    "contextual_72h": {
+      "precision": 0.0013,
+      "recall": 0.9981,
+      "fpr": 0.9999
+    },
+    "hybrid_v2": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "fpr": 0.0
+    }
+  },
+  "note": "Synthetic benchmark for rapid prototyping. Replace with licensed PaySim / IEEE-CIS / India-specific evaluation set before production.",
+  "sklearn": {
+    "logistic_regression": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "fpr": 0.0,
+      "pr_auc": 0.0314
+    },
+    "isolation_forest": {
+      "precision": 0.0112,
+      "recall": 0.574,
+      "fpr": 0.1216
+    }
+  }
+}

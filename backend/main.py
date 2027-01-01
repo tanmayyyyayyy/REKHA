@@ -1354,3 +1354,8 @@ def api_scenarios() -> dict[str, Any]:
             },
         },
     }
+
+
+from ml_router import router as ml_router  # noqa: E402
+
+app.include_router(ml_router)

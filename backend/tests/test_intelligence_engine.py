@@ -1,0 +1,55 @@
+from intelligence_engine import aggregate_intelligence
+
+
+def test_intelligence_handles_missing_signals():
+    res = aggregate_intelligence({"transaction_id": "TXN_EMPTY"})
+    assert res["transaction_id"] == "TXN_EMPTY"
+    assert res["final_risk"] == "LOW"
+    assert res["recommended_action"] == "ALLOW"
+    assert res["human_approval_required"] is False
+    assert res["missing_signals_tolerated"] is True
+
+
+def test_deepfake_alone_is_not_critical():
+    res = aggregate_intelligence({
+        "transaction_id": "TXN_VOICE",
+        "call_deepfake_probability": 0.92,
+    })
+    assert res["final_risk"] == "MEDIUM"
+    assert res["human_approval_required"] is False
+    assert any("not proof" in e for e in res["explanations"])
+
+
+def test_multi_signal_escalates_to_critical_with_human_approval():
+    res = aggregate_intelligence({
+        "transaction_id": "TXN_10291",
+        "ml_fraud_probability": 0.94,
+        "call_deepfake_probability": 0.87,
+        "sim_swap_detected": True,
+        "graph_risk": "HIGH",
+        "distinct_reporters": 3,
+    })
+    assert res["final_risk"] == "CRITICAL"
+    assert res["recommended_action"] == "INITIATE_INVESTIGATION"
+    assert res["human_approval_required"] is True
+    assert res["risk_score"] == 100
+
+
+def test_xgboost_live_predict_with_transaction_shap():
+    from ml_pipeline.predict import predict_transaction
+
+    res = predict_transaction({
+        "transaction_id": "TXN_PAYSIM_1",
+        "step": 400,
+        "type": "TRANSFER",
+        "amount": 150000,
+        "oldbalanceOrg": 150000,
+        "newbalanceOrig": 0,
+        "oldbalanceDest": 0,
+        "newbalanceDest": 0,
+    })
+    assert res["model_loaded"] is True
+    assert 0.0 <= res["fraud_probability"] <= 1.0
+    assert len(res["explanations"]) > 0
+    assert {"feature", "shap_value", "impact"} <= set(res["explanations"][0].keys())
+

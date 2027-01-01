@@ -1,0 +1,45 @@
+{
+  "model": "xgboost",
+  "model_path": "backend/ml_pipeline/models/fraud_xgb.json",
+  "features": [
+    "step",
+    "type_code",
+    "amount",
+    "oldbalanceOrg",
+    "newbalanceOrig",
+    "oldbalanceDest",
+    "newbalanceDest",
+    "orig_balance_delta",
+    "dest_balance_delta",
+    "orig_drained",
+    "is_high_risk_type"
+  ],
+  "metrics": {
+    "dataset": "paysim (PS_20174392719_1491204439457_log.csv)",
+    "total_rows": 6362620,
+    "train_rows": 5113884,
+    "test_rows": 1248736,
+    "split_step": 355,
+    "train_fraud_count": 3963,
+    "test_fraud_count": 4250,
+    "scale_pos_weight": 1289.41,
+    "precision": 1.0,
+    "recall": 0.9995,
+    "fpr": 0.0,
+    "pr_auc": 1.0,
+    "roc_auc": 1.0
+  },
+  "shap_mean_abs_importance": {
+    "orig_balance_delta": 3.6726,
+    "orig_drained": 1.7587,
+    "is_high_risk_type": 1.7329,
+    "step": 1.6329,
+    "newbalanceOrig": 1.1404,
+    "amount": 0.8781,
+    "oldbalanceOrg": 0.684,
+    "oldbalanceDest": 0.6716,
+    "type_code": 0.4733,
+    "newbalanceDest": 0.3372,
+    "dest_balance_delta": 0.335
+  }
+}

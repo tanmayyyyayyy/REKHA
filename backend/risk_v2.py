@@ -3,6 +3,36 @@ from __future__ import annotations
 
 import re
 from typing import Any
+from urllib.parse import urlparse
+
+URL_SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "rb.gy", "shorturl.at", "cutt.ly"}
+SUSPICIOUS_TLDS = (".tk", ".ml", ".ga", ".cf", ".gq", ".xyz", ".top", ".click", ".zip", ".rest", ".loan")
+URL_RE = re.compile(r"https?://[^\s<>\"')]+", re.IGNORECASE)
+IP_HOST_RE = re.compile(r"^(?:\d{1,3}\.){3}\d{1,3}$")
+
+
+def analyze_phishing_links(text: str) -> list[dict[str, Any]]:
+    """Inspect URLs in a message/email for common deep phishing indicators."""
+    findings: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for match in URL_RE.findall(text or ""):
+        url = match.rstrip(".,;:!?")
+        if url in seen:
+            continue
+        seen.add(url)
+        parsed = urlparse(url)
+        host = (parsed.hostname or "").lower()
+        if not host:
+            continue
+        if "xn--" in host:
+            findings.append({"signal": "phishing_punycode_url", "points": 30, "reason": f"Link uses punycode/lookalike domain ({host})."})
+        elif IP_HOST_RE.match(host):
+            findings.append({"signal": "phishing_ip_url", "points": 30, "reason": f"Link points directly to an IP address ({host})."})
+        elif host in URL_SHORTENERS:
+            findings.append({"signal": "phishing_short_url", "points": 15, "reason": f"Link uses a URL shortener ({host}) that hides the destination."})
+        elif host.endswith(SUSPICIOUS_TLDS):
+            findings.append({"signal": "phishing_suspicious_tld", "points": 20, "reason": f"Link uses a high-risk domain ending ({host})."})
+    return findings
 
 SCAM_INTENT_PATTERNS: list[tuple[str, str, int]] = [
     ("DIGITAL_ARREST", r"\b(digital arrest|cbi|ncb|ed\b|cyber\s*police|customs|parcel seized|arrest warrant)\b", 40),
@@ -77,6 +107,12 @@ def assess_hybrid_risk(payload: dict[str, Any]) -> dict[str, Any]:
                 overrides.append(code)
             if code == "REFUND_QR_TRAP" and tx_type in {"PAY", "QR", "COLLECT_REQUEST"} and amount > 0:
                 overrides.append("REFUND_OUTGOING_MISMATCH")
+
+    # 6. Email / link deep phishing checks
+    for finding in analyze_phishing_links(message):
+        signals.append(finding)
+        if finding["signal"] in {"phishing_punycode_url", "phishing_ip_url"}:
+            overrides.append("PHISHING_LINK_DETECTED")
 
     raw_score = sum(s["points"] for s in signals)
     score = min(100, raw_score)

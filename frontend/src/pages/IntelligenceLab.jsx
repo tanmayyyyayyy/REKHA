@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import SidebarLayout from "../components/SidebarLayout";
+import MlIntelligencePanel from "../components/MlIntelligencePanel";
 
 const API = import.meta.env.VITE_API_URL || "";
 
@@ -292,6 +293,7 @@ export default function IntelligenceLab() {
             </div>
           </section>
         </div>
+        <MlIntelligencePanel />
       </div>
     </SidebarLayout>
   );

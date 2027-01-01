@@ -1,9 +1,12 @@
 """Reproducible synthetic India-UPI benchmark: Transaction-Only vs 72h Contextual vs Hybrid ML."""
 from __future__ import annotations
 
+import argparse
+import csv
 import json
 import math
 import random
+from pathlib import Path
 from typing import Any
 
 
@@ -51,8 +54,38 @@ def _metrics(y_true: list[int], y_pred: list[int]) -> dict[str, float]:
     }
 
 
-def run_benchmark(n: int = 1000, seed: int = 42) -> dict[str, Any]:
-    data = generate_synthetic_upi_dataset(n=n, seed=seed)
+def load_external_csv_dataset(csv_path: str) -> list[dict[str, Any]]:
+    """Load an optional licensed PaySim / IEEE-CIS / India-UPI CSV into the benchmark schema."""
+    rows: list[dict[str, Any]] = []
+    with open(csv_path, newline="", encoding="utf-8") as fh:
+        reader = csv.DictReader(fh)
+        for raw in reader:
+            label = int(float(raw.get("label") or raw.get("isFraud") or 0))
+            amount_ratio = float(raw.get("amount_ratio") or raw.get("amount") or 1.0)
+            ctx_count = int(float(raw.get("ctx_count") or 0))
+            new_payee = int(float(raw.get("new_payee") or 0))
+            intent_score = float(raw.get("intent_score") or 0.0)
+            distinct_reports = int(float(raw.get("distinct_reports") or 0))
+            rows.append({
+                "amount_ratio": round(amount_ratio, 3),
+                "ctx_count": ctx_count,
+                "new_payee": new_payee,
+                "intent_score": round(intent_score, 3),
+                "distinct_reports": distinct_reports,
+                "label": 1 if label > 0 else 0,
+            })
+    return rows
+
+
+def run_benchmark(n: int = 1000, seed: int = 42, csv_path: str | None = None) -> dict[str, Any]:
+    if csv_path:
+        data = load_external_csv_dataset(csv_path)
+        dataset_name = f"external_csv ({Path(csv_path).name}, n={len(data)})"
+        is_synthetic = False
+    else:
+        data = generate_synthetic_upi_dataset(n=n, seed=seed)
+        dataset_name = f"synthetic_india_upi_v1 (n={n}, seed={seed})"
+        is_synthetic = True
     y_true = [r["label"] for r in data]
 
     tx_only = [1 if r["amount_ratio"] >= 4.0 else 0 for r in data]
@@ -68,8 +101,8 @@ def run_benchmark(n: int = 1000, seed: int = 42) -> dict[str, Any]:
     ]
 
     result: dict[str, Any] = {
-        "dataset": f"synthetic_india_upi_v1 (n={n}, seed={seed})",
-        "is_synthetic": True,
+        "dataset": dataset_name,
+        "is_synthetic": is_synthetic,
         "models": {
             "transaction_only": _metrics(y_true, tx_only),
             "contextual_72h": _metrics(y_true, contextual),
@@ -106,5 +139,15 @@ def run_benchmark(n: int = 1000, seed: int = 42) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
-    print(json.dumps(run_benchmark(), indent=2))
+    parser = argparse.ArgumentParser(description="REKHA 2.0 Hybrid Fraud Benchmark")
+    parser.add_argument("--n", type=int, default=1000, help="Synthetic sample count")
+    parser.add_argument("--seed", type=int, default=42, help="Random seed")
+    parser.add_argument("--dataset-csv", type=str, default=None, help="Optional PaySim / IEEE-CIS CSV path")
+    parser.add_argument("--out", type=str, default=None, help="Optional JSON report output path")
+    args = parser.parse_args()
+    report = run_benchmark(n=args.n, seed=args.seed, csv_path=args.dataset_csv)
+    payload = json.dumps(report, indent=2)
+    if args.out:
+        Path(args.out).write_text(payload, encoding="utf-8")
+    print(payload)
 
