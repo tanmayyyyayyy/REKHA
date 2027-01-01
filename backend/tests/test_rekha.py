@@ -773,15 +773,17 @@ def test_assess_layer1_endpoint_returns_200():
     assert res.status_code == 200
 
 
-def test_per_user_payee_history_updates_median_and_known_payee():
+def test_prior_assessments_are_not_misreported_as_completed_payments_or_profile_baselines(monkeypatch):
     from fastapi.testclient import TestClient
     from main import app
     from rekha_engine.auth import create_sandbox_token
 
+    monkeypatch.setenv("REKHA_V2_ENABLED", "false")
+
     client = TestClient(app)
     hdr = {"Authorization": f"Bearer {create_sandbox_token('hist_user_1', 'payer')}"}
 
-    # 1. First safe payment establishes baseline (median = 1000, known payee = tea.shop@okicici)
+    # A completed REKHA check is not evidence that a bank payment occurred.
     r1 = client.post(
         "/api/checks",
         headers=hdr,
@@ -797,7 +799,7 @@ def test_per_user_payee_history_updates_median_and_known_payee():
     ).json()
     assert r1["dont_pay_yet"] is False
 
-    # 2. Second payment to same payee recognizes it as known
+    # No statement profile is configured, so recipient and amount history stay unknown.
     r2 = client.post(
         "/api/checks",
         headers=hdr,
@@ -810,11 +812,11 @@ def test_per_user_payee_history_updates_median_and_known_payee():
             "asked_screen_share": False,
         },
     ).json()
-    assert r2["payee_history_used"] is True
-    assert r2["is_new_beneficiary"] is False
-    assert r2["user_median_amount"] == 1000.0
+    assert r2["payee_history_used"] is False
+    assert r2["is_new_beneficiary"] is True
+    assert r2["user_median_amount"] is None
 
-    # 3. Large payment to a brand-new payee is flagged relative to user's own median (1000)
+    # Do not claim an amount anomaly without a customer-owned statement baseline.
     r3 = client.post(
         "/api/checks",
         headers=hdr,
@@ -828,8 +830,8 @@ def test_per_user_payee_history_updates_median_and_known_payee():
         },
     ).json()
     assert r3["is_new_beneficiary"] is True
-    assert r3["user_median_amount"] == 1000.0
-    assert "HIGH_AMOUNT" in r3["reason_codes"]
+    assert r3["user_median_amount"] is None
+    assert "HIGH_AMOUNT" not in r3["reason_codes"]
 
 
 def test_community_flagged_upi_after_two_reports():

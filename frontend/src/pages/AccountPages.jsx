@@ -93,7 +93,6 @@ export function SendMoneyPage() {
             amount: Number(amount) || 0,
             note,
             qr_link: qrLink || null,
-            user_median_amount: 2500,
             is_new_beneficiary: true,
           },
           layer2: { events: [], is_declared_planned: false },

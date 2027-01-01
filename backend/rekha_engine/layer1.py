@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Literal
@@ -12,8 +13,6 @@ from .config import (
     RISKY_QR_DESTINATIONS,
     SUSPICIOUS_COLLECT_KEYWORDS,
     SUSPICIOUS_FREQUENCY_COUNT,
-    EXTREME_PERSONAL_AMOUNT_MULTIPLIER,
-    MIN_PERSONAL_AMOUNT_HISTORY,
     UNUSUAL_AMOUNT_MULTIPLIER,
 )
 
@@ -56,7 +55,9 @@ def parse_upi_intent(
             try:
                 amount = float(qs["am"][0])
             except ValueError:
-                pass
+                raise ValueError("QR payment amount is invalid")
+            if not math.isfinite(amount) or amount <= 0:
+                raise ValueError("QR payment amount must be positive and finite")
         note = qs.get("tn", [note])[0]
         transaction_type = "QR"
     return transaction_type, payee_upi_id.strip(), amount, note.strip()
@@ -69,8 +70,7 @@ class Layer1Request:
     amount: float = 0.0
     note: str = ""
     qr_link: str | None = None
-    user_median_amount: float = 2500.0
-    user_amount_history_count: int = 0
+    user_median_amount: float | None = None
     is_new_beneficiary: bool = True
     new_payee_tx_count_1h: int = 1
     active_unknown_call: bool = False  # opt-in, adds 0 points
@@ -99,6 +99,8 @@ def assess_layer1(req: Layer1Request) -> Layer1Result:
     tx_type, payee_id, amount, note = parse_upi_intent(
         req.transaction_type, req.payee_upi_id, req.amount, req.note, req.qr_link
     )
+    if not math.isfinite(amount) or amount <= 0:
+        raise ValueError("Payment amount must be positive and finite")
 
     factors: list[str] = []
     conditions: list[str] = []
@@ -147,20 +149,16 @@ def assess_layer1(req: Layer1Request) -> Layer1Result:
         recipient_score = 35
         conditions.append("RECIPIENT_CAP (max 35)")
 
-    # 4. Unusual amount (> 3x user's median payment) (+15)
-    if amount > req.user_median_amount * UNUSUAL_AMOUNT_MULTIPLIER:
+    # 4. Unusual amount (> 3x a supplied, usable median) (+15). This is a
+    # heuristic signal, not a calibrated fraud probability. Missing baselines
+    # stay unknown; never substitute a hardcoded customer median.
+    if (req.user_median_amount is not None and math.isfinite(req.user_median_amount)
+            and req.user_median_amount > 0
+            and amount > req.user_median_amount * UNUSUAL_AMOUNT_MULTIPLIER):
         base_score += 15
         factors.append("Unusual amount")
         conditions.append("UNUSUAL_AMOUNT (+15)")
-        explanation_parts.append("The amount is more than 3x your usual median payment.")
-        if (req.user_amount_history_count >= MIN_PERSONAL_AMOUNT_HISTORY and
-                amount > req.user_median_amount * EXTREME_PERSONAL_AMOUNT_MULTIPLIER):
-            base_score += 15
-            factors.append("Very large relative to personal history")
-            conditions.append("EXTREME_PERSONAL_AMOUNT (+15)")
-            explanation_parts.append(
-                "The amount is more than 10x the median from a sufficiently covered personal payment history."
-            )
+        explanation_parts.append("The amount is more than 3x the supplied median reference; this rule is heuristic.")
 
     # 5. Suspicious frequency (3+ payments to new payees in 1 hour) (+15)
     if req.new_payee_tx_count_1h >= SUSPICIOUS_FREQUENCY_COUNT:

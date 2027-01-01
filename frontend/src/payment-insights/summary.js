@@ -19,11 +19,14 @@ export function paymentInsightSummary(profile, amountMinor, recipientName, recip
   const summary = profile.summary || {};
   const outgoing = summary.outgoing_amount_stats || {};
   const historicalMeanMinor = Number.isFinite(outgoing.mean) && outgoing.mean > 0 ? outgoing.mean : null;
+  const historicalP95Minor = summary.outgoing_percentiles?.p95 ?? null;
   const averageMonthlyDebitMinor = summary.average_monthly_debit_minor;
   const monthlySharePercent = Number.isSafeInteger(averageMonthlyDebitMinor) && averageMonthlyDebitMinor > 0
     ? Math.round(amountMinor / averageMonthlyDebitMinor * 1000) / 10 : null;
   const generatedAt = Date.parse(profile.generated_at || "");
   const profileAgeDays = Number.isFinite(generatedAt) ? Math.max(0, Math.floor((now - generatedAt) / 86400000)) : null;
+  const isOutdated = profileAgeDays !== null && profileAgeDays > STALE_PROFILE_DAYS;
+  const reliableProfile = profile.reliability?.level === "descriptive" && !isOutdated;
   const coverage = profile.coverage || {};
 
   return {
@@ -35,6 +38,8 @@ export function paymentInsightSummary(profile, amountMinor, recipientName, recip
     historicalMeanMinor,
     aboveHistoricalAverage: historicalMeanMinor !== null && amountMinor > historicalMeanMinor,
     averageMultiple: historicalMeanMinor !== null ? Math.round(amountMinor / historicalMeanMinor * 10) / 10 : null,
+    historicalP95Minor: Number.isSafeInteger(historicalP95Minor) && historicalP95Minor > 0 ? historicalP95Minor : null,
+    aboveHistoricalP95: reliableProfile && Number.isSafeInteger(historicalP95Minor) && historicalP95Minor > 0 && amountMinor > historicalP95Minor,
     averageMonthlyDebitMinor: Number.isSafeInteger(averageMonthlyDebitMinor) ? averageMonthlyDebitMinor : null,
     monthlySharePercent,
     distribution: Array.isArray(summary.payment_amount_distribution) ? summary.payment_amount_distribution : [],
@@ -42,7 +47,7 @@ export function paymentInsightSummary(profile, amountMinor, recipientName, recip
     profileEnd: coverage.end_date || null,
     generatedAt: profile.generated_at || null,
     profileAgeDays,
-    isOutdated: profileAgeDays !== null && profileAgeDays > STALE_PROFILE_DAYS,
+    isOutdated,
     recipient: recipientLabel(recipientInsight, recipientName),
     recipientInsight: recipientInsight?.match_available && recipientInsight.payment_count > 0 ? recipientInsight : null,
   };

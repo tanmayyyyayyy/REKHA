@@ -15,8 +15,12 @@ async function request(path, body, token) {
   const response = await fetch(api + path, { method: "POST", cache: "no-store", headers: {
     "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {})
   }, body: JSON.stringify(body) });
-  if (!response.ok) throw new Error(response.status === 401 ? "Sign in again with your local REKHA account." :
-    "Local analytics is unavailable. Check the local backend and its feature flag.");
+  if (!response.ok) {
+    const problem = new Error(response.status === 401 ? "Sign in again with your local REKHA account." :
+      "Local analytics is unavailable. Check the local backend and its feature flag.");
+    problem.status = response.status;
+    throw problem;
+  }
   return response.json();
 }
 
@@ -59,15 +63,40 @@ export default function FinancialAnalytics({ rows, onCategoryChange }) {
     if (!profileEnabled || !token) return;
     let active = true;
     fetch(api + "/financial-profile", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" })
-      .then(async response => response.status === 404 ? null : response.ok ? response.json() : Promise.reject(new Error("Saved profile is unavailable.")))
+      .then(async response => {
+        if (response.status === 404) return null;
+        if (!response.ok) {
+          const problem = new Error(response.status === 401 ? "Sign in again with your local REKHA account." : "Saved profile is unavailable.");
+          problem.status = response.status;
+          throw problem;
+        }
+        return response.json();
+      })
       .then(saved => { if (active && saved) { setProfile(saved); setData(saved.summary); } })
-      .catch(problem => { if (active) setError(problem.message || "Could not load the saved profile."); });
+      .catch(problem => {
+        if (!active) return;
+        if (problem.status === 401) {
+          localStorage.removeItem("rekha_token");
+          setToken("");
+          setProfile(null);
+          setData(null);
+          setError("Your REKHA sign-in expired. Sign in again to load saved financial insights.");
+        } else setError(problem.message || "Could not load the saved profile.");
+      });
     return () => { active = false; };
   }, [token]);
 
   async function run(action) {
     setBusy(true); setError(""); setNotice("");
-    try { await action(); } catch (problem) { setError(problem.message || "Could not complete that action."); }
+    try { await action(); } catch (problem) {
+      if (problem.status === 401) {
+        localStorage.removeItem("rekha_token");
+        setToken("");
+        setProfile(null);
+        setData(null);
+        setError("Your REKHA sign-in expired. Sign in again to continue.");
+      } else setError(problem.message || "Could not complete that action.");
+    }
     finally { setBusy(false); }
   }
   async function login(event) {
@@ -142,7 +171,10 @@ export default function FinancialAnalytics({ rows, onCategoryChange }) {
         {categories.map(item => <option key={item}>{item}</option>)}</select></label>
       <label className="fa-consent"><input type="checkbox" checked={consent} onChange={e => { setConsent(e.target.checked); if (!e.target.checked) setData(null); }} />
         Process these confirmed rows on the local REKHA backend</label>
-      <button disabled={busy || !consent}>Apply filters and analyze</button></form>}
+      <button disabled={busy || !consent}>Apply filters and analyze</button>
+      <button type="button" className="fa-secondary" disabled={busy} onClick={() => {
+        localStorage.removeItem("rekha_token"); setToken(""); setProfile(null); setData(null); setError("");
+      }}>Sign out / switch REKHA account</button></form>}
     {data && <>
       <div className="fa-kpis">{[["Credits", money(data.credit)], ["Debits", money(data.debit)], ["Net cash flow", money(data.net)], ["Transactions", data.count]]
         .map(([name, value]) => <div key={name}><span>{name}</span><strong>{value}</strong></div>)}</div>

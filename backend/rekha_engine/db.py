@@ -49,6 +49,7 @@ class PaymentCheckRow(Base):
     check_id: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)
     payee_upi_id: Mapped[str] = mapped_column(String(128), nullable=False)
     amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    amount_minor: Mapped[int | None] = mapped_column(Integer, nullable=True)
     transaction_type: Mapped[str] = mapped_column(String(32), nullable=False)
     risk_score: Mapped[int] = mapped_column(Integer, nullable=False)
     risk_level: Mapped[str] = mapped_column(String(16), nullable=False)

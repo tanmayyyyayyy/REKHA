@@ -11,7 +11,7 @@ from decimal import Decimal
 from threading import Lock
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -46,6 +46,8 @@ from rekha_engine.payment_context import payment_context
 from rekha_engine.analytics_routes import router as analytics_router
 from rekha_engine.profile_routes import router as profile_router
 from rekha_engine.financial_profile import retrieve_profile
+from rekha_engine.financial_profile import recipient_insights
+from rekha_engine.assessment_context import profile_assessment_context
 from rekha_engine.v2_flags import V2Flags
 from rekha_engine.partner import (
     PartnerContext,
@@ -228,10 +230,12 @@ ws_connections: dict[str, list[WebSocket]] = {}
 class Layer1Payload(BaseModel):
     transaction_type: TransactionType = "COLLECT_REQUEST"
     payee_upi_id: str = "refund.support@okaxis"
-    amount: float = 25000.0
+    amount: float = Field(default=25000.0, gt=0, allow_inf_nan=False)
     note: str = "Refund pending. Approve to receive."
     qr_link: str | None = None
-    user_median_amount: float = 2500.0
+    # This default is for the generic demo/partner API only. Customer-facing
+    # check routes replace it with a fresh owner profile or None.
+    user_median_amount: float | None = Field(default=2500.0, gt=0, allow_inf_nan=False)
     is_new_beneficiary: bool = True
     new_payee_tx_count_1h: int = 1
     lang: str = "en"
@@ -477,7 +481,10 @@ def update_rules(payload: RekhaRulesPayload, user: AuthUser = Depends(require_ro
 
 @app.post("/api/assess/layer1")
 def api_assess_layer1(payload: Layer1Payload) -> dict[str, Any]:
-    res = assess_layer1(Layer1Request(**payload.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events", "lang"})))
+    try:
+        res = assess_layer1(Layer1Request(**payload.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events", "lang"})))
+    except ValueError as problem:
+        raise HTTPException(status_code=422, detail=str(problem)) from problem
     data = asdict(res)
     ledger.append("LAYER1_ASSESSMENT", {"risk_score": data["risk_score"], "risk_level": data["risk_level"]})
     return data
@@ -500,10 +507,14 @@ def api_assess_layer2(payload: Layer2Payload) -> dict[str, Any]:
 
 def _assess_fused(payload: FusedPayload, personal_profile: dict[str, Any] | None = None) -> dict[str, Any]:
     layer1_data = payload.layer1.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events", "lang"})
-    if personal_profile:
-        layer1_data["user_median_amount"] = personal_profile["median_amount"]
-        layer1_data["user_amount_history_count"] = personal_profile["history_count"]
-    l1 = assess_layer1(Layer1Request(**layer1_data))
+    if personal_profile and personal_profile.get("used_for_amount_baseline"):
+        median_minor = personal_profile.get("historical_median_minor")
+        if isinstance(median_minor, int) and median_minor > 0:
+            layer1_data["user_median_amount"] = float(Decimal(median_minor) / 100)
+    try:
+        l1 = assess_layer1(Layer1Request(**layer1_data))
+    except ValueError as problem:
+        raise HTTPException(status_code=422, detail=str(problem)) from problem
     events = [SequenceEvent(**e.model_dump()) for e in payload.layer2.events]
     l2 = assess_layer2(
         Layer2Request(
@@ -536,6 +547,8 @@ def _assess_fused(payload: FusedPayload, personal_profile: dict[str, Any] | None
         }
         result["hold_id"] = hold_id
     ledger.append("FUSED_ASSESSMENT", {"risk_score": fused_score, "risk_level": fused_level})
+    if personal_profile is not None:
+        result["assessment_context"] = personal_profile
     return result
 
 
@@ -544,25 +557,107 @@ def api_assess_fused(payload: FusedPayload) -> dict[str, Any]:
     return _assess_fused(payload)
 
 
-def bank_payment_profile(authorization: str | None, loopback: bool) -> dict[str, Any] | None:
-    if not authorization or not loopback or not V2Flags.from_env().payment_insights:
-        return None
+def _unavailable_profile_context(status: str, reason: str) -> dict[str, Any]:
+    context, _ = profile_assessment_context(None)
+    context["status"] = status
+    context["limitations"] = [reason, "This rule-based assessment is not a calibrated probability and cannot guarantee a safe payment."]
+    return context
+
+
+def bank_payment_profile(authorization: str | None, loopback: bool,
+                         recipient_name: str | None = None) -> dict[str, Any]:
+    if not loopback:
+        return _unavailable_profile_context("local_only", "The saved statement profile is not available outside the local application.")
+    if not V2Flags.from_env().payment_insights:
+        return _unavailable_profile_context("disabled", "Personal profile assessment is disabled by feature flags.")
+    if not authorization:
+        return _unavailable_profile_context("signed_out", "Sign in to use a saved statement profile for this assessment.")
     user = get_current_user(authorization)
     if user.role not in ("payer", "admin"):
-        raise HTTPException(status_code=403, detail="A REKHA payer account is required for personal history scoring")
+        raise HTTPException(status_code=403, detail="A REKHA payer account is required for personal history assessment")
     profile = retrieve_profile(user.uid)
     if not profile:
-        return None
-    outgoing = profile.get("summary", {}).get("outgoing_amount_stats", {})
-    median_minor = outgoing.get("median")
-    history_count = outgoing.get("count", 0)
-    if not isinstance(median_minor, (int, float)) or median_minor <= 0 or not isinstance(history_count, int):
-        return None
-    return {"median_amount": float(Decimal(str(median_minor)) / 100), "history_count": history_count}
+        return _unavailable_profile_context("missing", "No saved statement profile was available to this assessment.")
+    recipient = recipient_insights(user.uid, recipient_name) if recipient_name else None
+    context, _ = profile_assessment_context(profile, recipient)
+    return context
 
 
 def assess_lakshman(payload: dict[str, Any], personal_profile: dict[str, Any] | None = None) -> dict[str, Any]:
-    return _assess_fused(FusedPayload.model_validate(payload), personal_profile)
+    parsed = FusedPayload.model_validate(payload)
+    if not personal_profile or not personal_profile.get("used_for_amount_baseline"):
+        parsed.layer1.user_median_amount = None
+    result = _assess_fused(parsed, personal_profile)
+    context = dict(personal_profile or _unavailable_profile_context("unavailable", "A saved statement profile was not available to this assessment."))
+    amount_minor = int((Decimal(str(parsed.layer1.amount)) * 100).quantize(Decimal("1")))
+    p95_minor = context.get("historical_p95_minor")
+    amount_observation = {
+        "status": "above_historical_p95" if context.get("status") == "available"
+        and isinstance(p95_minor, int) and p95_minor > 0 and amount_minor > p95_minor else "not_above_or_unavailable",
+        "current_amount_minor": amount_minor,
+        "historical_p95_minor": p95_minor if context.get("status") == "available" else None,
+    }
+    observations = []
+    if amount_observation["status"] == "above_historical_p95":
+        observations.append({
+            "code": "HISTORICAL_P95_AMOUNT",
+            "what": "The proposed amount is above the 95th-percentile reference in the saved outgoing-payment history.",
+            "why": "This is an unusual amount pattern worth checking; it does not show that the recipient is fraudulent.",
+            "source": "saved_statement_profile",
+            "current_amount_minor": amount_minor,
+            "historical_p95_minor": p95_minor,
+            "action": "Verify the amount and recipient using a contact method you already trust.",
+        })
+    if "Confirmed high-risk beneficiary" in result["layer1"].get("risk_factors", []):
+        observations.append({
+            "code": "HIGH_RISK_BENEFICIARY",
+            "what": "The entered UPI ID matches an item in REKHA’s synthetic demo watchlist.",
+            "why": "This demo list is a reason to pause and verify; it is not a real-time bank or network confirmation.",
+            "source": "synthetic_demo_watchlist",
+            "action": "Do not proceed until you verify the destination with your bank or the intended recipient through a trusted channel.",
+        })
+    if "Unusual amount" in result["layer1"].get("risk_factors", []):
+        observations.append({
+            "code": "UNUSUAL_AMOUNT",
+            "what": "The proposed amount exceeded three times the supplied median reference.",
+            "why": "An amount difference is a personal-pattern signal, not evidence that a scam occurred.",
+            "source": "saved_statement_profile" if context.get("used_for_amount_baseline") else "generic_assessment_input",
+            "action": "Check the amount and payment reason independently.",
+        })
+    if "New/unknown beneficiary" in result["layer1"].get("risk_factors", []):
+        observations.append({
+            "code": "NEW_BENEFICIARY",
+            "what": "This beneficiary was introduced in the Lakshman demo account.",
+            "why": "A new destination deserves careful checking but is not by itself a fraud finding.",
+            "source": "simulated_bank_event",
+            "action": "Verify the UPI ID using a contact method you already trust.",
+        })
+    for event_type in result["layer2"].get("triggered_events", []):
+        observations.append({
+            "code": event_type,
+            "what": f"A {event_type.lower().replace('_', ' ')} event was recorded in the Lakshman demo.",
+            "why": "Recent account changes can matter when reviewing a transfer.",
+            "source": "simulated_bank_event",
+            "action": "Open the bank app directly and verify recent changes before continuing.",
+        })
+    context.update({
+        "score_basis": "rule_based_heuristic_not_probability",
+        "amount_observation": amount_observation,
+        "observations": observations,
+        "missing_inputs": [
+            "This screen does not receive scam messages, call or screen-share answers, QR scan evidence, device signals, or live bank verification.",
+            "Statement recipient history is an exact name match and does not prove that the current payment destination is genuine.",
+        ],
+        "next_action": (
+            "Do not confirm this simulation; verify recent bank changes through a channel you independently trust."
+            if result["risk_level"] in ("HIGH", "CRITICAL") else
+            "Verify the recipient and amount independently before continuing."
+            if result["risk_level"] == "MEDIUM" or observations else
+            "No configured rule crossed a warning band. Check the recipient and reason yourself before confirming."
+        ),
+    })
+    result["assessment_context"] = context
+    return result
 
 
 app.include_router(bank_router(lambda: DEMO_MODE, assess_lakshman, bank_payment_profile))
@@ -774,14 +869,19 @@ SCAM_PHRASES = (
     "abhi bhejo",
     "screen share karo",
     "police case",
+    "guaranteed returns",
+    "risk-free investment",
+    "double your money",
+    "send funds to unlock profit",
+    "गारंटीड रिटर्न",
+    "पैसा दोगुना",
 )
 
 
-@app.post("/api/message-check")
-def check_scam_message(payload: MessageCheckPayload) -> dict[str, Any]:
+def scam_message_hits(text: str) -> list[str]:
     import re
 
-    low = payload.text.lower()
+    low = text.lower()
     hits = []
     for phrase in SCAM_PHRASES:
         for m in re.finditer(re.escape(phrase), low):
@@ -796,6 +896,12 @@ def check_scam_message(payload: MessageCheckPayload) -> dict[str, Any]:
                 continue
             hits.append(phrase)
             break
+    return hits
+
+
+@app.post("/api/message-check")
+def check_scam_message(payload: MessageCheckPayload) -> dict[str, Any]:
+    hits = scam_message_hits(payload.text)
     if hits:
         return {
             "flagged": True,
@@ -1062,41 +1168,43 @@ class PaymentCheckPayload(Layer1Payload):
 @app.post("/api/checks")
 def create_payment_check(
     payload: PaymentCheckPayload,
+    request: Request,
     authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    """Run Layer 1 + server-side 72h bank-feed Layer 2 check before user pays."""
+    """Run a local evidence check; scores and bank events are heuristic/demo inputs."""
     uid = "anon"
-    if authorization and authorization.lower().startswith("bearer "):
-        try:
-            uid = get_current_user(authorization).uid
-        except Exception:
-            uid = "anon"
-    l1_data = payload.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events", "lang", "request_message", "invoice_payee"})
-    payee_history_used = False
-    if uid != "anon":
-        with SessionLocal() as db:
-            past_rows = [
-                r
-                for r in db.query(PaymentCheckRow)
-                .filter(PaymentCheckRow.dont_pay_yet == 0)
-                .all()
-                if check_owners.get(r.check_id) == uid
-            ]
-        if past_rows:
-            payee_history_used = True
-            past_amounts = sorted(float(r.amount) for r in past_rows if r.amount and r.amount > 0)
-            if past_amounts:
-                mid = len(past_amounts) // 2
-                l1_data["user_median_amount"] = (
-                    past_amounts[mid]
-                    if len(past_amounts) % 2 == 1
-                    else (past_amounts[mid - 1] + past_amounts[mid]) / 2.0
-                )
-            past_payees = {r.payee_upi_id.strip().lower() for r in past_rows if r.payee_upi_id}
-            current_payee = (l1_data.get("payee_upi_id") or "").strip().lower()
-            if current_payee:
-                l1_data["is_new_beneficiary"] = current_payee not in past_payees
-    res = assess_layer1(Layer1Request(**l1_data))
+    loopback = bool(request.client and request.client.host in {"127.0.0.1", "::1", "localhost"})
+    if authorization:
+        uid = get_current_user(authorization).uid
+    profile_context = _unavailable_profile_context("signed_out", "Sign in and enable personal profile features to use saved statement history.")
+    profile_baseline = None
+    if uid != "anon" and loopback and V2Flags.from_env().payment_insights:
+        user = get_current_user(authorization)
+        if user.role not in ("payer", "admin"):
+            raise HTTPException(status_code=403, detail="A REKHA payer account is required for personal history assessment")
+        profile = retrieve_profile(uid)
+        if profile:
+            # This flow has a UPI destination but no trusted recipient-name
+            # mapping, so statement recipient familiarity remains unavailable.
+            profile_context, profile_baseline = profile_assessment_context(profile)
+        else:
+            profile_context = _unavailable_profile_context("missing", "No saved statement profile was available to this assessment.")
+    elif not loopback:
+        profile_context = _unavailable_profile_context("local_only", "Personal statement profile access is restricted to the local application.")
+    elif not V2Flags.from_env().payment_insights:
+        profile_context = _unavailable_profile_context("disabled", "Personal profile assessment is disabled by feature flags.")
+
+    l1_data = payload.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events", "lang", "request_message", "invoice_payee", "user_median_amount", "is_new_beneficiary"})
+    # Prior REKHA checks are not proof that a payment was completed. Only an
+    # exact owner-scoped statement recipient match informs familiarity.
+    l1_data["user_median_amount"] = profile_baseline
+    l1_data["is_new_beneficiary"] = bool(payload.is_new_beneficiary)
+    try:
+        res = assess_layer1(Layer1Request(**l1_data))
+    except ValueError as problem:
+        raise HTTPException(status_code=422, detail=str(problem)) from problem
+    amount_minor = int((Decimal(str(res.amount)) * 100).quantize(Decimal("1")))
+    payee_history_used = profile_context.get("recipient_history", {}).get("status") == "observed"
     final_score, final_level = res.risk_score, res.risk_level
     user_feed = simulated_bank_feed.get(uid, [])
     feed_events = [SequenceEvent(**e) for e in user_feed] + [
@@ -1110,7 +1218,11 @@ def create_payment_check(
     self_reported_yes = any(
         [payload.active_unknown_call, payload.told_keep_secret, payload.asked_screen_share]
     )
-    dont_pay_yet = (final_level != "LOW") or self_reported_yes
+    direct_safety_warning = any(
+        condition.startswith(("SUSPICIOUS_COLLECT", "HIGH_RISK_BENEFICIARY", "RISKY_QR"))
+        for condition in res.triggered_conditions
+    )
+    dont_pay_yet = (final_level != "LOW") or self_reported_yes or direct_safety_warning
     current_upi_lower = (res.payee_upi_id or "").strip().lower()
     report_count = len({report["reporter_key"] for report in recent_destination_reports(current_upi_lower)
                         if current_upi_lower and report["reporter_key"]})
@@ -1119,7 +1231,11 @@ def create_payment_check(
                                   res.transaction_type, payload.qr_link)
     except ValueError as problem:
         raise HTTPException(422, str(problem)) from problem
+    message_hits = scam_message_hits(payload.request_message)
+    message_signal = bool(message_hits) and "PAYMENT_DIRECTION_MISMATCH" not in context
     if report_count >= 2 or context:
+        dont_pay_yet = True
+    if message_signal:
         dont_pay_yet = True
     check_id = f"chk_{uuid.uuid4().hex[:8]}"
     check_owners[check_id] = uid
@@ -1129,6 +1245,7 @@ def create_payment_check(
             check_id=check_id,
             payee_upi_id=res.payee_upi_id,
             amount=int(res.amount),
+            amount_minor=amount_minor,
             transaction_type=res.transaction_type,
             risk_score=final_score,
             risk_level=final_level,
@@ -1171,15 +1288,20 @@ def create_payment_check(
         reason_codes.append("COMMUNITY_FLAGGED")
 
     reason_codes.extend(context)
+    if message_signal:
+        reason_codes.append("SUSPICIOUS_MESSAGE_LANGUAGE")
     bank_types = {
         event.event_type for event in feed_events[:len(user_feed)]
         if 0 <= event.hours_ago < 72
     }
     evidence = [
-        {"code": code, **context.get(code, {}), "source": (
+        {"code": code, **context.get(code, {}),
+         **({"matched_signals": message_hits} if code == "SUSPICIOUS_MESSAGE_LANGUAGE" else {}),
+         "source": (
             "simulated_bank_feed" if code in bank_types
             else "submitted_event" if code in l2_events
             else "submitted_comparison" if code in context
+            else "submitted_message" if code == "SUSPICIOUS_MESSAGE_LANGUAGE"
             else "community_report" if code == "COMMUNITY_FLAGGED"
             else "sandbox_watchlist" if code in {"WATCHLIST_PAYEE", "RISKY_QR"}
             else "user_report" if code in {"ACTIVE_CALL", "TOLD_KEEP_SECRET", "ASKED_SCREEN_SHARE"}
@@ -1187,6 +1309,14 @@ def create_payment_check(
         )}
         for code in reason_codes
     ]
+    amount_minor = int((Decimal(str(res.amount)) * 100).quantize(Decimal("1")))
+    p95_minor = profile_context.get("historical_p95_minor")
+    historical_outlier = (profile_context.get("status") == "available"
+                          and isinstance(p95_minor, int) and p95_minor > 0
+                          and amount_minor > p95_minor)
+    if historical_outlier:
+        evidence.append({"code": "HISTORICAL_P95_AMOUNT", "source": "statement_profile",
+                         "current_amount_minor": amount_minor, "historical_p95_minor": p95_minor})
     verification = None
     if dont_pay_yet:
         if "PAYMENT_DIRECTION_MISMATCH" in context:
@@ -1195,7 +1325,7 @@ def create_payment_check(
             verification = "invoice"
         elif res.transaction_type == "COLLECT_REQUEST":
             verification = "collect"
-        elif self_reported_yes:
+        elif self_reported_yes or message_signal:
             verification = "contact"
         elif l2_events:
             verification = "bank"
@@ -1210,12 +1340,31 @@ def create_payment_check(
             "risk_level": final_level,
             "dont_pay_yet": dont_pay_yet,
             "reason_codes": reason_codes,
-        "payee_history_used": payee_history_used,
-        "user_median_amount": float(l1_data.get("user_median_amount", 2500.0)),
-        "is_new_beneficiary": bool(l1_data.get("is_new_beneficiary", True)),
+            "statement_profile_used": profile_context.get("used_for_amount_baseline", False),
+            "recipient_history_observed": payee_history_used,
             "lang": payload.lang,
         },
     )
+
+    assessment_context = {
+        "score_basis": "rule_based_heuristic_not_probability",
+        "profile": profile_context,
+        "observed_sources": [
+            *(["payment input"]),
+            *(["submitted message or invoice comparison"] if context else []),
+            *(["submitted message"] if message_hits else []),
+            *(["simulated bank events"] if bank_types else []),
+            *(["customer answers"] if self_reported_yes else []),
+            *(["saved statement profile"] if profile_context.get("status") == "available" else []),
+        ],
+        "missing_inputs": [
+            *([] if bank_types else ["No simulated bank event feed was available."]),
+            "No live bank authorization, device telemetry, or external recipient verification is available.",
+        ],
+        "historical_p95_outlier": historical_outlier,
+        "direct_safety_warning": direct_safety_warning or message_signal,
+        "next_action": (verification or "No warning signs were detected by the configured rules; verify the recipient and payment details yourself."),
+    }
 
     return {
         "check_id": check_id,
@@ -1232,9 +1381,10 @@ def create_payment_check(
         "risk_factors": res.risk_factors,
         "reason_codes": reason_codes,
         "payee_history_used": payee_history_used,
-        "user_median_amount": float(l1_data.get("user_median_amount", 2500.0)),
+        "user_median_amount": float(profile_baseline) if profile_baseline is not None else None,
         "is_new_beneficiary": bool(l1_data.get("is_new_beneficiary", True)),
         "explanation": res.explanation,
+        "assessment_context": assessment_context,
         "guardian_asked": False,
         "guardian_reply": None,
     }
@@ -1255,7 +1405,8 @@ def list_payment_checks(user: AuthUser = Depends(get_current_user)) -> list[dict
                     else (r.created_at.isoformat() if r.created_at else None)
                 ),
                 "payee_upi_id": r.payee_upi_id,
-                "amount": r.amount,
+                "amount": (r.amount_minor / 100) if r.amount_minor is not None else r.amount,
+                "amount_minor": r.amount_minor,
                 "transaction_type": r.transaction_type,
                 "risk_score": r.risk_score,
                 "risk_level": r.risk_level,

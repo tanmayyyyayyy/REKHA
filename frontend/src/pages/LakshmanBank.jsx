@@ -15,6 +15,48 @@ const eventNames = {
   NEW_BENEFICIARY: "Beneficiary added",
   LIMIT_INCREASE: "Transfer limit increased",
 };
+const assessmentCopy = {
+  en: { title: "What this assessment used", profile: "Statement profile", recipient: "Recipient history",
+    missing: "Unavailable information", limitations: "Limitations", next: "What to do next",
+    available: "Current profile used for amount comparison", outdated: "Outdated profile; not used as a current amount baseline",
+    limited: "Limited profile; not used as an amount baseline", missingProfile: "No saved profile available",
+    signedOut: "Sign in to use a saved profile", disabled: "Profile assessment is disabled",
+    observed: "previous payments observed", notObserved: "No exact recipient match found in this profile",
+    recipientUnavailable: "Recipient history unavailable", scoreNote: "Rule-based heuristic only; this score is not a calibrated fraud probability.",
+    source: "Evidence source", why: "Why it matters", action: "Suggested action", coverage: "Statement coverage", completeness: "Data completeness" },
+  hi: { title: "इस जांच में कौन-सी जानकारी इस्तेमाल हुई", profile: "स्टेटमेंट प्रोफ़ाइल", recipient: "प्राप्तकर्ता का इतिहास",
+    missing: "उपलब्ध नहीं जानकारी", limitations: "सीमाएं", next: "अब क्या करें",
+    available: "रकम की तुलना के लिए वर्तमान प्रोफ़ाइल इस्तेमाल हुई", outdated: "पुरानी प्रोफ़ाइल; वर्तमान रकम की तुलना में इस्तेमाल नहीं हुई",
+    limited: "सीमित प्रोफ़ाइल; रकम की तुलना में इस्तेमाल नहीं हुई", missingProfile: "सहेजी हुई प्रोफ़ाइल उपलब्ध नहीं",
+    signedOut: "सहेजी प्रोफ़ाइल के लिए साइन इन करें", disabled: "प्रोफ़ाइल जांच बंद है",
+    observed: "पिछले भुगतान मिले", notObserved: "इस प्रोफ़ाइल में प्राप्तकर्ता का सटीक मिलान नहीं मिला",
+    recipientUnavailable: "प्राप्तकर्ता का इतिहास उपलब्ध नहीं", scoreNote: "यह नियम-आधारित अनुमान है, प्रमाणित धोखाधड़ी संभावना नहीं।",
+    source: "जानकारी का स्रोत", why: "यह क्यों मायने रखता है", action: "सुझाया गया कदम", coverage: "स्टेटमेंट अवधि", completeness: "डेटा पूर्णता" },
+};
+
+const hindiObservation = {
+  HISTORICAL_P95_AMOUNT: ["प्रस्तावित रकम आपकी स्टेटमेंट के 95वें पर्सेंटाइल संदर्भ से अधिक है।", "यह असामान्य रकम का पैटर्न है, प्राप्तकर्ता के धोखेबाज़ होने का प्रमाण नहीं।", "भरोसेमंद माध्यम से रकम और प्राप्तकर्ता की पुष्टि करें।"],
+  HIGH_RISK_BENEFICIARY: ["UPI ID REKHA की सिंथेटिक डेमो सूची से मेल खाती है।", "यह डेमो सूची में संकेत है, लाइव बैंक या नेटवर्क पुष्टि नहीं।", "भुगतान से पहले बैंक या इच्छित प्राप्तकर्ता से भरोसेमंद माध्यम द्वारा पुष्टि करें।"],
+  UNUSUAL_AMOUNT: ["प्रस्तावित रकम दिए गए मध्यिका संदर्भ से तीन गुना अधिक है।", "रकम का अंतर व्यक्तिगत पैटर्न का संकेत है, स्कैम का प्रमाण नहीं।", "रकम और भुगतान के कारण की स्वतंत्र रूप से जांच करें।"],
+  NEW_BENEFICIARY: ["यह लाभार्थी Lakshman डेमो खाते में जोड़ा गया था।", "नया गंतव्य सावधानी से जांचना चाहिए; यह अकेले धोखाधड़ी साबित नहीं करता।", "भरोसेमंद माध्यम से UPI ID की पुष्टि करें।"],
+  FD_LIQUIDATION: ["डेमो में फिक्स्ड डिपॉजिट बंद करने की घटना दर्ज है।", "भुगतान से पहले हाल के खाता बदलाव जांचना उपयोगी है।", "बैंक ऐप सीधे खोलकर बदलावों की पुष्टि करें।"],
+  NEW_BENEFICIARY_EVENT: ["डेमो में नया लाभार्थी जोड़ने की घटना दर्ज है।", "हाल का खाता बदलाव भुगतान समीक्षा में मायने रख सकता है।", "भरोसेमंद माध्यम से लाभार्थी की पुष्टि करें।"],
+  LIMIT_INCREASE: ["डेमो में भुगतान सीमा बढ़ाने की घटना दर्ज है।", "हाल का खाता बदलाव भुगतान समीक्षा में मायने रख सकता है।", "बैंक ऐप सीधे खोलकर बदलावों की पुष्टि करें।"],
+};
+
+function observationText(observation, language) {
+  const translated = language === "hi" && hindiObservation[observation.code];
+  return translated ? { what: translated[0], why: translated[1], action: translated[2] } : observation;
+}
+
+function profileStatusText(context, copy) {
+  if (context?.status === "available") return copy.available;
+  if (context?.status === "outdated") return copy.outdated;
+  if (context?.status === "limited") return copy.limited;
+  if (context?.status === "signed_out") return copy.signedOut;
+  if (context?.status === "disabled") return copy.disabled;
+  return copy.missingProfile;
+}
 
 function parseAmount(value) {
   if (!/^\d{1,7}(\.\d{1,2})?$/.test(value.trim())) throw new Error("Enter a positive amount in rupees.");
@@ -56,6 +98,7 @@ export default function LakshmanBank() {
   const [account, setAccount] = useState(null);
   const [section, setSection] = useState("overview");
   const [error, setError] = useState("");
+  const [authExpired, setAuthExpired] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState("");
@@ -66,11 +109,15 @@ export default function LakshmanBank() {
   const [review, setReview] = useState(null);
   const [verified, setVerified] = useState(false);
   const [liquidateConfirm, setLiquidateConfirm] = useState(false);
+  const [language, setLanguage] = useState("en");
+  const copy = assessmentCopy[language];
 
   useEffect(() => {
     if (!session) return;
     const controller = new AbortController();
-    bankRequest("/account", session, undefined, controller.signal).then(setAccount).catch((problem) => {
+    const storedToken = localStorage.getItem("rekha_token");
+    bankRequest("/account", session, undefined, controller.signal,
+      storedToken ? `Bearer ${storedToken}` : undefined).then(setAccount).catch((problem) => {
       if (controller.signal.aborted) return;
       if (problem.status === 404) {
         sessionStorage.removeItem(STORAGE_KEY);
@@ -85,9 +132,16 @@ export default function LakshmanBank() {
   async function run(action) {
     setBusy(true);
     setError("");
+    setAuthExpired(false);
     setMessage("");
     try { await action(); }
-    catch (problem) { setError(problem.message); }
+    catch (problem) {
+      if (problem.status === 401) {
+        localStorage.removeItem("rekha_token");
+        setAuthExpired(true);
+      }
+      setError(problem.message);
+    }
     finally { setBusy(false); }
   }
 
@@ -98,7 +152,9 @@ export default function LakshmanBank() {
 
   function startAccount() {
     return run(async () => {
-      const { session: key, ...initial } = await bankRequest("/sessions", "", {});
+      const storedToken = localStorage.getItem("rekha_token");
+      const { session: key, ...initial } = await bankRequest("/sessions", "", {}, undefined,
+        storedToken ? `Bearer ${storedToken}` : undefined);
       sessionStorage.setItem(STORAGE_KEY, key);
       setSession(key);
       setAccount(initial);
@@ -112,7 +168,9 @@ export default function LakshmanBank() {
   }
 
   async function mutateAccount(path, body, confirmation) {
-    setAccount(await bankRequest(path, session, body));
+    const storedToken = localStorage.getItem("rekha_token");
+    setAccount(await bankRequest(path, session, body, undefined,
+      storedToken ? `Bearer ${storedToken}` : undefined));
     clearReview();
     setMessage(confirmation);
   }
@@ -134,7 +192,10 @@ export default function LakshmanBank() {
     <div className="lk-bank">
       <header className="lk-header">
         <div className="lk-brand"><Building2 size={25} /><span>Lakshman Bank<small>Personal netbanking</small></span></div>
-        <div className="lk-header-actions"><span className="lk-tag">Simulation</span><Link to="/demo">REKHA Demo Centre</Link></div>
+        <div className="lk-header-actions"><span className="lk-tag">Simulation</span>
+          <button type="button" className="lk-secondary" aria-pressed={language === "hi"}
+            onClick={() => setLanguage(value => value === "en" ? "hi" : "en")}>{language === "en" ? "हिन्दी" : "English"}</button>
+          <Link to="/demo">REKHA Demo Centre</Link></div>
       </header>
       {!account ? (
         <main className="lk-content">
@@ -156,7 +217,7 @@ export default function LakshmanBank() {
           <main className="lk-content">
             <div className="lk-heading"><h1>{sections.find(([page]) => page === section)[1]}</h1>
               <button className="lk-secondary" disabled={busy} onClick={startAccount}>Start fresh demo</button></div>
-            {error && <p className="lk-error" role="alert">{error}</p>}
+            {error && <p className="lk-error" role="alert">{error}{authExpired && <> <Link to="/statements">Sign in again to REKHA</Link>.</>}</p>}
             {message && <p className="lk-message" role="status">{message}</p>}
             {section === "overview" && <>
               <section className="lk-hero">
@@ -231,7 +292,7 @@ export default function LakshmanBank() {
               <section className="lk-card lk-risk" aria-live="polite">
                 <h2><ShieldCheck size={21} /> REKHA payment defence</h2>
                 {!review ? <p>Review the transfer to check the payment and recent account events.</p> : <>
-                  <strong className={"lk-risk-" + reviewDecision.toLowerCase()}>{reviewDecision} · Base score {review.result.fused_score}/100</strong>
+                  <strong className={"lk-risk-" + reviewDecision.toLowerCase()}>{reviewDecision} · Heuristic score {review.result.fused_score}/100</strong>
                   <p>{money(review.amount_minor)} to {activePayee?.name}</p>
                   {review.escalation && <p className="lk-message"><strong>Rapid transfer escalation.</strong>{" "}
                     You recently sent {money(review.escalation.previous_amount_minor)} to this new beneficiary.
@@ -242,6 +303,32 @@ export default function LakshmanBank() {
                   {review.result.layer1.risk_factors.length > 0 && <ul className="lk-list">
                     {review.result.layer1.risk_factors.map(factor => <li key={factor}>{factor}<small>Payment check</small></li>)}
                   </ul>}
+                  {review.result.assessment_context && <section className="lk-assessment-context" aria-label={copy.title}>
+                    <h3>{copy.title}</h3>
+                    <p><strong>{copy.profile}:</strong> {profileStatusText(review.result.assessment_context, copy)}
+                      {review.result.assessment_context.outgoing_payment_count != null && ` · ${review.result.assessment_context.outgoing_payment_count} outgoing payments`}
+                      {review.result.assessment_context.generated_at && ` · ${new Date(review.result.assessment_context.generated_at).toLocaleDateString()}`}</p>
+                    {review.result.assessment_context.coverage?.start_date && <p><strong>{copy.coverage}:</strong> {review.result.assessment_context.coverage.start_date} – {review.result.assessment_context.coverage.end_date}
+                      {review.result.assessment_context.coverage.optional_field_completeness_percent != null && ` · ${copy.completeness}: ${review.result.assessment_context.coverage.optional_field_completeness_percent}%`}</p>}
+                    {review.result.assessment_context.recipient_history?.status === "observed" ? <p><strong>{copy.recipient}:</strong> {review.result.assessment_context.recipient_history.payment_count} {copy.observed}. This is historical name matching, not proof of identity.</p>
+                      : <p><strong>{copy.recipient}:</strong> {review.result.assessment_context.recipient_history?.status === "not_observed" ? copy.notObserved : copy.recipientUnavailable}. Absence is not a fraud finding.</p>}
+                    {review.result.assessment_context.observations?.map(observation => {
+                      const words = observationText(observation, language);
+                      const source = observation.source === "saved_statement_profile" ? copy.profile
+                        : observation.source === "synthetic_demo_watchlist" ? (language === "hi" ? "डेमो निगरानी सूची" : "Synthetic demo watchlist")
+                          : observation.source === "generic_assessment_input" ? (language === "hi" ? "जांच इनपुट" : "Assessment input")
+                            : (language === "hi" ? "सिम्युलेटेड बैंक घटना" : "Simulated bank event");
+                      return <div className={observation.code === "HISTORICAL_P95_AMOUNT" ? "lk-context-alert" : "lk-context-observation"} key={observation.code}>
+                        <strong>{words.what}</strong><span><b>{copy.why}:</b> {words.why}</span>
+                        <span><b>{copy.source}:</b> {source}</span>
+                        <span><b>{copy.action}:</b> {words.action}</span>
+                      </div>;
+                    })}
+                    <p><strong>{copy.missing}:</strong> {review.result.assessment_context.missing_inputs?.join(" ")}</p>
+                    <p><strong>{copy.limitations}:</strong> {review.result.assessment_context.limitations?.join(" ")}</p>
+                    <p><strong>{copy.next}:</strong> {review.result.assessment_context.next_action}</p>
+                    <small>{copy.scoreNote}</small>
+                  </section>}
                   <p>{reviewDecision === "HOLD" ? "Transfer held for simulated review. Verify recent account changes through your bank before proceeding."
                     : reviewDecision === "WARN" ? "Verify the recipient and amount independently before continuing."
                     : "Check the recipient and amount before confirming the simulation."}</p>
