@@ -41,6 +41,33 @@ export default function MlIntelligencePanel() {
   const [monitoring, setMonitoring] = useState(null);
   const [monError, setMonError] = useState("");
 
+  const [minAccounts, setMinAccounts] = useState(2);
+  const [rings, setRings] = useState(null);
+  const [ringsError, setRingsError] = useState("");
+
+  const [history, setHistory] = useState([]);
+  const [historyError, setHistoryError] = useState("");
+
+  const fetchRings = (minAcct = minAccounts) => {
+    fetch(`${API}/api/v1/graph/rings?min_accounts=${minAcct}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Rings ${r.status}`))))
+      .then((d) => {
+        setRings(d);
+        setRingsError("");
+      })
+      .catch((err) => setRingsError(err.message || "Fraud rings unavailable."));
+  };
+
+  const fetchHistory = () => {
+    fetch(`${API}/api/v1/intelligence/history?limit=20`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`History ${r.status}`))))
+      .then((d) => {
+        setHistory(Array.isArray(d?.items) ? d.items : []);
+        setHistoryError("");
+      })
+      .catch((err) => setHistoryError(err.message || "Investigation history unavailable."));
+  };
+
   const fetchMonitoring = () => {
     fetch(`${API}/api/v1/ml/monitoring`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Monitoring ${r.status}`))))
@@ -63,6 +90,8 @@ export default function MlIntelligencePanel() {
       .catch((err) => setLoadError(err.message || "Unable to reach ML API."));
 
     fetchMonitoring();
+    fetchRings(2);
+    fetchHistory();
     const timer = setInterval(fetchMonitoring, 15000);
     return () => clearInterval(timer);
   }, []);
@@ -82,6 +111,8 @@ export default function MlIntelligencePanel() {
       setPred(data.ml_prediction || null);
       setUnified(data.unified_assessment || null);
       fetchMonitoring();
+      fetchRings(minAccounts);
+      fetchHistory();
     } catch (err) {
       setInvError(err.message || "Investigation request failed.");
       setInvestigation(null);
@@ -404,6 +435,101 @@ export default function MlIntelligencePanel() {
                 ))}
               </div>
             </div>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-slate-200 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-semibold text-slate-900">Fraud Rings</h3>
+              <p className="text-xs text-slate-500">
+                Shared payees/devices are investigative signals, not proof of fraud (GET /api/v1/graph/rings).
+              </p>
+            </div>
+            <label className="flex items-center gap-1.5 text-xs text-slate-600">
+              Min accounts:
+              <input
+                type="number"
+                min={2}
+                max={20}
+                value={minAccounts}
+                onChange={(e) => {
+                  const val = Math.max(2, Number(e.target.value) || 2);
+                  setMinAccounts(val);
+                  fetchRings(val);
+                }}
+                className="w-14 rounded border border-slate-300 px-1.5 py-0.5 text-xs"
+              />
+            </label>
+          </div>
+          {ringsError && <p className="mt-2 text-sm text-red-600">{ringsError}</p>}
+          {!rings && !ringsError && <p className="mt-3 text-sm text-slate-500">Loading fraud rings…</p>}
+          {rings && (
+            <div className="mt-3 space-y-2 text-xs">
+              <p className="text-slate-600">
+                Backend: <strong className="font-mono">{rings.backend}</strong>
+                {rings.backend !== "neo4j" ? " (in-memory fallback — not persistent Neo4j)" : ""}
+              </p>
+              {!rings.shared_payees?.length && !rings.shared_devices?.length ? (
+                <p className="text-slate-500">No shared payee or device clusters detected yet.</p>
+              ) : (
+                <ul className="space-y-1">
+                  {[...(rings.shared_payees || []), ...(rings.shared_devices || [])].map((item) => (
+                    <li
+                      key={`${item.kind}-${item.entity}`}
+                      className="flex items-center justify-between rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5"
+                    >
+                      <span className="font-mono">{item.entity}</span>
+                      <span className="text-slate-600">
+                        {item.kind} · {item.account_count} accounts
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-slate-200 p-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-semibold text-slate-900">Investigation History</h3>
+            <button
+              type="button"
+              onClick={fetchHistory}
+              className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Refresh
+            </button>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">Recent investigations (GET /api/v1/intelligence/history?limit=20).</p>
+          {historyError && <p className="mt-2 text-sm text-red-600">{historyError}</p>}
+          {!historyError && history.length === 0 && (
+            <p className="mt-3 text-sm text-slate-500">No investigations recorded in this session yet.</p>
+          )}
+          {history.length > 0 && (
+            <ul className="mt-3 max-h-56 space-y-1.5 overflow-y-auto text-xs">
+              {history.map((item, idx) => {
+                const u = item.unified_assessment || {};
+                return (
+                  <li
+                    key={`${u.transaction_id || idx}-${idx}`}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5"
+                  >
+                    <span className="font-mono font-semibold">{u.transaction_id || "TXN"}</span>
+                    <span className={`rounded-full border px-2 py-0.5 font-semibold ${BADGE[u.final_risk] || BADGE.UNKNOWN}`}>
+                      {u.final_risk} ({u.risk_score}/100)
+                    </span>
+                    <span className="text-slate-600">{u.recommended_action}</span>
+                    <span className="text-slate-500">
+                      Approval: <strong>{u.human_approval_required ? "Required" : "No"}</strong>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
       </div>

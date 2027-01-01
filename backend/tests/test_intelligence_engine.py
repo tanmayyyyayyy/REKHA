@@ -77,3 +77,18 @@ def test_investigate_workflow_and_monitoring():
     assert mon["prediction_count"] >= 1
     assert "risk_distribution" in mon
 
+
+def test_fraud_ring_detection_and_history():
+    from ml_pipeline.neo4j_adapter import FraudGraphAdapter
+    from ml_router import graph_rings, intelligence_history
+
+    g = FraudGraphAdapter(uri="")
+    g.record_transaction_relation("acct_1", "mule@upi", device_id="dev_x")
+    g.record_transaction_relation("acct_2", "mule@upi", device_id="dev_x")
+    g.record_transaction_relation("acct_3", "solo@upi", device_id="dev_y")
+    rings = g.detect_fraud_rings(min_accounts=2)
+    assert any(r["entity"] == "mule@upi" and r["account_count"] == 2 for r in rings["shared_payees"])
+    assert any(r["entity"] == "dev_x" and r["account_count"] == 2 for r in rings["shared_devices"])
+    assert "shared_payees" in graph_rings()
+    assert "items" in intelligence_history()
+

@@ -15,6 +15,7 @@ from ml_pipeline.predict import DEFAULT_MODEL_PATH, predict_transaction
 router = APIRouter(tags=["rekha-intelligence"])
 METRICS_PATH = DEFAULT_MODEL_PATH.parent / "metrics.json"
 _GRAPH = FraudGraphAdapter()
+_HISTORY: list[dict[str, Any]] = []
 _MONITOR: dict[str, Any] = {
     "model_version": "paysim_xgb_v1",
     "prediction_count": 0,
@@ -82,7 +83,7 @@ def intelligence_investigate(payload: dict[str, Any]) -> dict[str, Any]:
         "graph_risk": graph_risk,
         "distinct_reporters": distinct_reporters,
     })
-    return {
+    result = {
         "ml_prediction": ml_result,
         "graph": {
             "backend": _GRAPH.backend,
@@ -92,6 +93,20 @@ def intelligence_investigate(payload: dict[str, Any]) -> dict[str, Any]:
         },
         "unified_assessment": unified,
     }
+    _HISTORY.append(result)
+    if len(_HISTORY) > 100:
+        del _HISTORY[:-100]
+    return result
+
+
+@router.get("/api/v1/graph/rings")
+def graph_rings(min_accounts: int = 2) -> dict[str, Any]:
+    return _GRAPH.detect_fraud_rings(min_accounts=min_accounts)
+
+
+@router.get("/api/v1/intelligence/history")
+def intelligence_history(limit: int = 20) -> dict[str, Any]:
+    return {"items": list(reversed(_HISTORY[-max(1, min(limit, 100)) :]))}
 
 
 @router.post("/api/v1/intelligence/assess")
