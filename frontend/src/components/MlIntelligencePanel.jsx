@@ -47,6 +47,9 @@ export default function MlIntelligencePanel() {
 
   const [history, setHistory] = useState([]);
   const [historyError, setHistoryError] = useState("");
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [historyRisk, setHistoryRisk] = useState("");
+  const [selectedInv, setSelectedInv] = useState(null);
 
   const fetchRings = (minAcct = minAccounts) => {
     fetch(`${API}/api/v1/graph/rings?min_accounts=${minAcct}`)
@@ -58,8 +61,11 @@ export default function MlIntelligencePanel() {
       .catch((err) => setRingsError(err.message || "Fraud rings unavailable."));
   };
 
-  const fetchHistory = () => {
-    fetch(`${API}/api/v1/intelligence/history?limit=20`)
+  const fetchHistory = (q = historyQuery, risk = historyRisk) => {
+    const params = new URLSearchParams({ limit: "20" });
+    if (q.trim()) params.set("q", q.trim());
+    if (risk) params.set("risk_level", risk);
+    fetch(`${API}/api/v1/intelligence/history?${params.toString()}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`History ${r.status}`))))
       .then((d) => {
         setHistory(Array.isArray(d?.items) ? d.items : []);
@@ -495,41 +501,93 @@ export default function MlIntelligencePanel() {
 
         <div className="rounded-xl border border-slate-200 p-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-semibold text-slate-900">Investigation History</h3>
+            <h3 className="text-base font-semibold text-slate-900">Investigation Explorer</h3>
             <button
               type="button"
-              onClick={fetchHistory}
+              onClick={() => fetchHistory()}
               className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               Refresh
             </button>
           </div>
-          <p className="mt-1 text-xs text-slate-500">Recent investigations (GET /api/v1/intelligence/history?limit=20).</p>
+          <p className="mt-1 text-xs text-slate-500">
+            Search persistent investigations (GET /api/v1/intelligence/history).
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <input
+              type="text"
+              value={historyQuery}
+              onChange={(e) => {
+                setHistoryQuery(e.target.value);
+                fetchHistory(e.target.value, historyRisk);
+              }}
+              placeholder="Search ID, TXN, or UPI…"
+              className="flex-1 rounded border border-slate-300 px-2 py-1 text-xs"
+            />
+            <select
+              value={historyRisk}
+              onChange={(e) => {
+                setHistoryRisk(e.target.value);
+                fetchHistory(historyQuery, e.target.value);
+              }}
+              className="rounded border border-slate-300 px-2 py-1 text-xs"
+            >
+              <option value="">All risks</option>
+              {["CRITICAL", "HIGH", "MEDIUM", "LOW"].map((lvl) => (
+                <option key={lvl} value={lvl}>
+                  {lvl}
+                </option>
+              ))}
+            </select>
+          </div>
           {historyError && <p className="mt-2 text-sm text-red-600">{historyError}</p>}
           {!historyError && history.length === 0 && (
-            <p className="mt-3 text-sm text-slate-500">No investigations recorded in this session yet.</p>
+            <p className="mt-3 text-sm text-slate-500">No matching investigations found.</p>
           )}
           {history.length > 0 && (
             <ul className="mt-3 max-h-56 space-y-1.5 overflow-y-auto text-xs">
               {history.map((item, idx) => {
                 const u = item.unified_assessment || {};
+                const invId = item.investigation_id;
                 return (
-                  <li
-                    key={`${u.transaction_id || idx}-${idx}`}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5"
-                  >
-                    <span className="font-mono font-semibold">{u.transaction_id || "TXN"}</span>
-                    <span className={`rounded-full border px-2 py-0.5 font-semibold ${BADGE[u.final_risk] || BADGE.UNKNOWN}`}>
-                      {u.final_risk} ({u.risk_score}/100)
-                    </span>
-                    <span className="text-slate-600">{u.recommended_action}</span>
-                    <span className="text-slate-500">
-                      Approval: <strong>{u.human_approval_required ? "Required" : "No"}</strong>
-                    </span>
+                  <li key={`${invId || u.transaction_id || idx}-${idx}`}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedInv(item)}
+                      className="flex w-full flex-wrap items-center justify-between gap-2 rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-left hover:border-slate-400"
+                    >
+                      <span className="font-mono font-semibold">{u.transaction_id || "TXN"}</span>
+                      <span className={`rounded-full border px-2 py-0.5 font-semibold ${BADGE[u.final_risk] || BADGE.UNKNOWN}`}>
+                        {u.final_risk} ({u.risk_score}/100)
+                      </span>
+                      <span className="text-slate-600">{u.recommended_action}</span>
+                    </button>
                   </li>
                 );
               })}
             </ul>
+          )}
+          {selectedInv && (
+            <div className="mt-3 space-y-1.5 rounded-lg border border-indigo-200 bg-indigo-50/50 p-3 text-xs">
+              <div className="flex items-center justify-between">
+                <strong className="font-mono">{selectedInv.investigation_id || selectedInv.transaction_id}</strong>
+                <button
+                  type="button"
+                  onClick={() => setSelectedInv(null)}
+                  className="text-slate-500 hover:text-slate-800"
+                >
+                  Close
+                </button>
+              </div>
+              <p className="text-slate-700">
+                Payee: <span className="font-mono">{selectedInv.payee_upi_id || "—"}</span> · Graph:{" "}
+                <span className="font-mono">{selectedInv.graph_findings?.backend || "unavailable"}</span>
+              </p>
+              <p className="text-slate-700">
+                Human Approval:{" "}
+                <strong>{selectedInv.human_approval_required ? "Required (Guardian)" : "No"}</strong>
+              </p>
+            </div>
           )}
         </div>
       </div>
