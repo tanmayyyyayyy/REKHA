@@ -4,8 +4,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import numpy as np
-
 FEATURES = [
     "step",
     "type_code",
@@ -32,7 +30,10 @@ def _load_model(model_path: Path = DEFAULT_MODEL_PATH) -> tuple[Any, Any]:
         return _MODEL, _EXPLAINER
     if not model_path.exists():
         return None, None
-    import xgboost as xgb
+    try:
+        import xgboost as xgb
+    except ImportError:
+        return None, None
 
     model = xgb.XGBClassifier()
     model.load_model(str(model_path))
@@ -46,7 +47,9 @@ def _load_model(model_path: Path = DEFAULT_MODEL_PATH) -> tuple[Any, Any]:
     return _MODEL, _EXPLAINER
 
 
-def _to_feature_vector(tx: dict[str, Any]) -> np.ndarray:
+def _to_feature_vector(tx: dict[str, Any]) -> Any:
+    import numpy as np
+
     tx_type = str(tx.get("type") or "TRANSFER").upper()
     amount = float(tx.get("amount") or 0.0)
     old_org = float(tx.get("oldbalanceOrg") or 0.0)
