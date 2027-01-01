@@ -181,6 +181,13 @@ def translate_text(payload: TranslatePayload) -> dict[str, Any]:
         raise HTTPException(status_code=502, detail=f"Sarvam translate failed: {exc}")
 
 
+@app.post("/api/v2/hybrid-assess")
+def hybrid_assess_v2(payload: dict[str, Any]) -> dict[str, Any]:
+    """REKHA 2.0 explainable hybrid risk assessment endpoint."""
+    from risk_v2 import assess_hybrid_risk
+    return assess_hybrid_risk(payload)
+
+
 class ReportReview(BaseModel):
     evidence_checked: bool
 

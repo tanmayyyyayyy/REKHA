@@ -1,0 +1,22 @@
+# Optional REKHA 2.0 infrastructure stack (Neo4j, Redis, MLflow)
+# Start with: docker compose -f docker-compose.v2.yml up -d
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  neo4j:
+    image: neo4j:5-community
+    environment:
+      NEO4J_AUTH: neo4j/rekha_dev_password
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.19.0
+    command: mlflow server --host 0.0.0.0 --port 5000
+    ports:
+      - "5000:5000"
+
