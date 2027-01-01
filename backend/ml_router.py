@@ -6,16 +6,16 @@ import time
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
 from intelligence_engine import aggregate_intelligence
+from investigation_store import get_investigation, list_investigations, save_investigation
 from ml_pipeline.neo4j_adapter import FraudGraphAdapter
 from ml_pipeline.predict import DEFAULT_MODEL_PATH, predict_transaction
 
 router = APIRouter(tags=["rekha-intelligence"])
 METRICS_PATH = DEFAULT_MODEL_PATH.parent / "metrics.json"
 _GRAPH = FraudGraphAdapter()
-_HISTORY: list[dict[str, Any]] = []
 _MONITOR: dict[str, Any] = {
     "model_version": "paysim_xgb_v1",
     "prediction_count": 0,
@@ -83,20 +83,30 @@ def intelligence_investigate(payload: dict[str, Any]) -> dict[str, Any]:
         "graph_risk": graph_risk,
         "distinct_reporters": distinct_reporters,
     })
-    result = {
+    graph_findings = {
+        "backend": _GRAPH.backend,
+        "payee_upi_id": payee or None,
+        "distinct_reporters": distinct_reporters,
+        "graph_risk": graph_risk,
+    }
+    account_id = payload.get("account_id")
+    device_id = payload.get("device_id")
+    if account_id and payee:
+        _GRAPH.record_transaction_relation(str(account_id), payee, str(device_id) if device_id else None)
+    saved = save_investigation(
+        ml_prediction=ml_result,
+        graph_findings=graph_findings,
+        unified_assessment=unified,
+        account_id=str(account_id) if account_id else None,
+        metadata={"device_id": device_id} if device_id else {},
+    )
+    return {
+        "investigation_id": saved["investigation_id"],
+        "created_at": saved["created_at"],
         "ml_prediction": ml_result,
-        "graph": {
-            "backend": _GRAPH.backend,
-            "payee_upi_id": payee or None,
-            "distinct_reporters": distinct_reporters,
-            "graph_risk": graph_risk,
-        },
+        "graph": graph_findings,
         "unified_assessment": unified,
     }
-    _HISTORY.append(result)
-    if len(_HISTORY) > 100:
-        del _HISTORY[:-100]
-    return result
 
 
 @router.get("/api/v1/graph/rings")
@@ -105,8 +115,21 @@ def graph_rings(min_accounts: int = 2) -> dict[str, Any]:
 
 
 @router.get("/api/v1/intelligence/history")
-def intelligence_history(limit: int = 20) -> dict[str, Any]:
-    return {"items": list(reversed(_HISTORY[-max(1, min(limit, 100)) :]))}
+def intelligence_history(
+    limit: int = 20,
+    offset: int = 0,
+    q: str | None = None,
+    risk_level: str | None = None,
+) -> dict[str, Any]:
+    return list_investigations(limit=limit, offset=offset, q=q, risk_level=risk_level)
+
+
+@router.get("/api/v1/intelligence/history/{investigation_id}")
+def intelligence_history_detail(investigation_id: str) -> dict[str, Any]:
+    rec = get_investigation(investigation_id)
+    if not rec:
+        raise HTTPException(status_code=404, detail="Investigation not found")
+    return rec
 
 
 @router.post("/api/v1/intelligence/assess")

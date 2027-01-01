@@ -92,3 +92,26 @@ def test_fraud_ring_detection_and_history():
     assert "shared_payees" in graph_rings()
     assert "items" in intelligence_history()
 
+
+def test_investigation_persistence_search_and_detail():
+    from ml_router import intelligence_history, intelligence_history_detail, intelligence_investigate
+
+    created = intelligence_investigate({
+        "transaction_id": "TXN_PERSIST_99",
+        "account_id": "acct_persist_1",
+        "payee_upi_id": "merchant@upi",
+        "step": 400,
+        "type": "TRANSFER",
+        "amount": 50000,
+        "oldbalanceOrg": 50000,
+        "newbalanceOrig": 0,
+        "oldbalanceDest": 0,
+        "newbalanceDest": 0,
+    })
+    inv_id = created["investigation_id"]
+    assert inv_id.startswith("INV_")
+    detail = intelligence_history_detail(inv_id)
+    assert detail["transaction_id"] == "TXN_PERSIST_99"
+    listed = intelligence_history(q="TXN_PERSIST_99", limit=10)
+    assert any(item["investigation_id"] == inv_id for item in listed["items"])
+
