@@ -128,3 +128,55 @@ def test_multihop_graph_traversal():
     assert ids.get("acct_b") == 1
     assert ids.get("acct_c") == 2
 
+
+def test_calibration_and_drift_helpers():
+    from ml_pipeline.calibration_and_drift import compute_calibration_report, compute_psi
+
+    cal = compute_calibration_report([0, 0, 1, 1], [0.1, 0.2, 0.8, 0.9])
+    assert cal["available"] is True
+    assert 0.0 <= cal["brier_score"] < 0.1
+
+    stable = compute_psi([0.1, 0.2, 0.3, 0.4], [0.1, 0.2, 0.3, 0.4])
+    assert stable["drift_level"] == "NONE"
+
+    shifted = compute_psi([0.1, 0.1, 0.2, 0.2], [0.8, 0.9, 0.9, 1.0])
+    assert shifted["drift_level"] == "HIGH"
+    assert shifted["retraining_recommended"] is True
+
+
+def test_call_audio_validation_and_unavailable_models(tmp_path):
+    from ml_pipeline.call_and_deepfake import (
+        analyze_call_audio,
+        detect_deepfake_audio,
+        transcribe_audio,
+        validate_audio_file,
+    )
+
+    assert validate_audio_file(str(tmp_path / "missing.wav"))["valid"] is False
+    bad = tmp_path / "bad.txt"
+    bad.write_text("not audio")
+    assert validate_audio_file(str(bad))["valid"] is False
+
+    wav = tmp_path / "sample.wav"
+    wav.write_bytes(b"RIFF\x00\x00\x00\x00WAVEfmt ")
+    assert validate_audio_file(str(wav))["valid"] is True
+    assert transcribe_audio(str(wav), consent_granted=True)["status"] == "unavailable"
+    assert detect_deepfake_audio(str(wav), consent_granted=True)["status"] == "unavailable"
+
+    res = analyze_call_audio(str(wav), consent_granted=True, transaction_id="TXN_AUDIO_1")
+    assert res["status"] == "ok"
+    assert res["unified_assessment"]["final_risk"] == "LOW"
+    assert res["unified_assessment"]["human_approval_required"] is False
+
+
+def test_bank_provider_registry_explicit_sandbox_status():
+    from ml_pipeline.bank_rails_adapter import ProviderRegistry
+
+    reg = ProviderRegistry()
+    assert reg.status()["mode"] == "sandbox_only"
+    hold = reg.bank.place_hold("TXN_1", "Guardian review")
+    assert hold["enforced_by_bank"] is False
+    sim = reg.telecom.check_recent_sim_swap("hash_abc")
+    assert sim["status"] == "unavailable"
+    assert sim["sim_swap_detected"] is None
+

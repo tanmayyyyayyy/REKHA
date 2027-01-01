@@ -24,5 +24,24 @@ class SandboxBankRailsAdapter(BankRailsAdapter):
 
 class SandboxTelecomSimSwapAdapter(TelecomSimSwapAdapter):
     def check_recent_sim_swap(self, phone_hash: str) -> dict[str, Any]:
-        return {"phone_hash": phone_hash, "sim_swap_detected": False, "source": "sandbox_stub"}
+        return {"phone_hash": phone_hash, "sim_swap_detected": None, "status": "unavailable", "source": "sandbox_stub"}
+
+
+class ProviderRegistry:
+    """Registry managing bank, PSP, and telecom adapters with explicit availability status."""
+
+    def __init__(
+        self,
+        bank: BankRailsAdapter | None = None,
+        telecom: TelecomSimSwapAdapter | None = None,
+    ) -> None:
+        self.bank = bank or SandboxBankRailsAdapter()
+        self.telecom = telecom or SandboxTelecomSimSwapAdapter()
+
+    def status(self) -> dict[str, str]:
+        return {
+            "bank_adapter": type(self.bank).__name__,
+            "telecom_adapter": type(self.telecom).__name__,
+            "mode": "sandbox_only" if isinstance(self.bank, SandboxBankRailsAdapter) else "live_configured",
+        }
 
