@@ -21,6 +21,13 @@ def test_disabled_flags_and_dependencies():
     assert not flags.multimodal_scanner and not flags.recovery_centre
 
 
+def test_financial_analytics_requires_v2_and_statement_import():
+    flags = V2Flags.from_env({"REKHA_V2_ENABLED": "true", "REKHA_V2_STATEMENT_IMPORT": "true",
+                              "REKHA_V2_FINANCIAL_ANALYTICS": "true"})
+    assert flags.financial_analytics
+    assert not V2Flags.from_env({"REKHA_V2_FINANCIAL_ANALYTICS": "true"}).financial_analytics
+
+
 def test_transaction_money_and_optional_timestamp():
     payload = {
         "transaction_id": "txn_demo01", "subject_ref": "sub_demo01",

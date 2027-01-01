@@ -7,16 +7,18 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/statement-import/*.test.js"
+    "test": "node --test src/statement-import/*.test.js src/financial-analytics/*.test.js"
   },
   "dependencies": {
     "html5-qrcode": "^2.3.9",
+    "jspdf": "^4.2.1",
     "lucide-react": "^0.460.0",
     "papaparse": "^5.7.2",
     "pdfjs-dist": "^6.5.438",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.18.8",
+    "recharts": "^3.11.3",
     "tesseract.js": "^7.0.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },

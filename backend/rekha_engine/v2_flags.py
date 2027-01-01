@@ -12,6 +12,7 @@ class V2Flags:
     personal_guardian: bool = False
     multimodal_scanner: bool = False
     recovery_centre: bool = False
+    financial_analytics: bool = False
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "V2Flags":
@@ -27,4 +28,5 @@ class V2Flags:
             personal_guardian=active and enabled("STATEMENT_IMPORT") and enabled("PERSONAL_GUARDIAN"),
             multimodal_scanner=active and enabled("MULTIMODAL_SCANNER"),
             recovery_centre=active and enabled("RECOVERY_CENTRE"),
+            financial_analytics=active and enabled("STATEMENT_IMPORT") and enabled("FINANCIAL_ANALYTICS"),
         )

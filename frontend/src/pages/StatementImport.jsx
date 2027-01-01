@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { aliases, detectLayout, fingerprint, MAX_FILE_BYTES, MAX_ROWS, normalize, planImport, summarize } from "../statement-import/normalize";
 import { readStatement, StatementPasswordRequired } from "../statement-import/readStatement";
 import { accessVault, availableLocally, deleteVault, saveVault } from "../statement-import/vault";
+import FinancialAnalytics from "./FinancialAnalytics";
 import "./StatementImport.css";
 
 const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
@@ -56,6 +57,14 @@ export default function StatementImport() {
 
   function lock() {
     clearSource(); setVault(null); setConsent(false); setDeleteConfirm(false); setName(""); setError(""); setNotice("");
+  }
+
+  async function updateCategory(transactionId, category) {
+    if (!vault) return;
+    const rows = vault.data.rows.map(row => row.transaction_id === transactionId
+      ? { ...row, category_override: category || null } : row);
+    setVault(await saveVault(vault, { ...vault.data, rows }));
+    setNotice("The category correction was saved in the encrypted local vault.");
   }
 
   useEffect(() => {
@@ -153,8 +162,8 @@ export default function StatementImport() {
   }
 
   return <main className="statement-shell">
-    <header><Link to="/">← REKHA Overview</Link><h1>Private Statement Import</h1>
-      <p>Preview and reconcile your bank history on this device. Statement files and passwords stay out of REKHA’s API.</p></header>
+    <header><Link to="/">← REKHA Overview</Link><h1>My Financial Profile</h1>
+      <p>Statement files and file passwords stay on this device. Confirmed rows can be analyzed by the local backend after you consent.</p></header>
     {error && <p role="alert" className="statement-error">{error}</p>}
     {notice && <p role="status" className="statement-notice">{notice}</p>}
     {!vault ? <section className="statement-panel">
@@ -172,13 +181,7 @@ export default function StatementImport() {
           <button type="button" className="statement-secondary" disabled={busy} onClick={lock}>Lock vault</button></div>
         {totals.count ? <>
           <p>{totals.count} transactions · {totals.start} to {totals.end}</p>
-          <div className="statement-stats"><div><small>Credits</small><strong>{money(totals.credit)}</strong></div>
-            <div><small>Debits</small><strong>{money(totals.debit)}</strong></div>
-            <div><small>Median debit</small><strong>{totals.median !== null ? money(totals.median) : "Unavailable"}</strong></div></div>
-          <details><summary>Monthly account activity</summary><ul>{totals.months.map(month => <li key={month.month}>
-            {month.month} · {month.count} transactions · {money(month.credit)} in · {money(month.debit)} out
-          </li>)}</ul></details>
-          <p className="statement-muted">These statistics describe activity in your imported rows.</p>
+          <FinancialAnalytics rows={vault.data.rows} onCategoryChange={updateCategory} />
         </> : <p>No transactions imported yet.</p>}
         {deleteConfirm ? <div className="statement-row"><button type="button" disabled={busy} onClick={() => run(async () => {
           await deleteVault(vault); lock(); setNotice("The local vault and its encrypted imports were deleted.");
