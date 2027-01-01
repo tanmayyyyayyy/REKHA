@@ -77,6 +77,10 @@ export default function PaymentFinancialInsights({ amountMinor, recipientName })
     {profile && insights.state === "ready" && <>
       <p className="pfi-payment">Current payment <strong>{money(insights.amountMinor)}</strong>
         {recipientName?.trim() && <span>to {recipientName.trim()}</span>}</p>
+      {insights.aboveHistoricalAverage && <div className="pfi-history-alert" role="status">
+        <strong>Review: this is above your historical average outgoing payment.</strong>
+        <span>It is about {insights.averageMultiple}× your average of {money(insights.historicalMeanMinor)} across {insights.historicalSampleCount} outgoing payments. Check the recipient and reason before continuing.</span>
+      </div>}
       <div className="pfi-comparison" role="img" aria-label={`Current payment ${money(insights.amountMinor)} compared with historical median ${money(insights.historicalMedianMinor)}`}>
         {[{ label: "Current payment", value: insights.amountMinor, color: "current" },
           { label: "Historical median", value: insights.historicalMedianMinor, color: "median" }].map(item => {
@@ -109,6 +113,6 @@ export default function PaymentFinancialInsights({ amountMinor, recipientName })
       <footer>Profile covers {insights.profileStart || "unknown start"} to {insights.profileEnd || "unknown end"} · last updated {insights.generatedAt ? new Date(insights.generatedAt).toLocaleString() : "unavailable"}</footer>
       {insights.isOutdated && <p className="pfi-refresh">Refresh from your unlocked encrypted statement vault on <Link to="/statements">My Financial Profile</Link>.</p>}
     </>}
-    <p className="pfi-disclaimer">Descriptive information only. It does not label recipients or decide whether to continue a payment.</p>
+    <p className="pfi-disclaimer">This personal-history alert is descriptive. It does not change the separate transfer decision or block a simulated payment.</p>
   </section>;
 }

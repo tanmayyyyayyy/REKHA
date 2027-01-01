@@ -18,6 +18,7 @@ export function paymentInsightSummary(profile, amountMinor, recipientName, recip
 
   const summary = profile.summary || {};
   const outgoing = summary.outgoing_amount_stats || {};
+  const historicalMeanMinor = Number.isFinite(outgoing.mean) && outgoing.mean > 0 ? outgoing.mean : null;
   const averageMonthlyDebitMinor = summary.average_monthly_debit_minor;
   const monthlySharePercent = Number.isSafeInteger(averageMonthlyDebitMinor) && averageMonthlyDebitMinor > 0
     ? Math.round(amountMinor / averageMonthlyDebitMinor * 1000) / 10 : null;
@@ -31,7 +32,9 @@ export function paymentInsightSummary(profile, amountMinor, recipientName, recip
     historicalSampleCount: Number.isSafeInteger(outgoing.count) ? outgoing.count : 0,
     amountMinor,
     historicalMedianMinor: outgoing.median ?? null,
-    historicalMeanMinor: outgoing.mean ?? null,
+    historicalMeanMinor,
+    aboveHistoricalAverage: historicalMeanMinor !== null && amountMinor > historicalMeanMinor,
+    averageMultiple: historicalMeanMinor !== null ? Math.round(amountMinor / historicalMeanMinor * 10) / 10 : null,
     averageMonthlyDebitMinor: Number.isSafeInteger(averageMonthlyDebitMinor) ? averageMonthlyDebitMinor : null,
     monthlySharePercent,
     distribution: Array.isArray(summary.payment_amount_distribution) ? summary.payment_amount_distribution : [],

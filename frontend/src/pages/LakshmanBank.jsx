@@ -24,10 +24,11 @@ function parseAmount(value) {
   return paise;
 }
 
-async function bankRequest(path, token, body, signal) {
+async function bankRequest(path, token, body, signal, authorization) {
   const response = await fetch(API + path, {
     method: body === undefined ? "GET" : "POST",
-    headers: { "Content-Type": "application/json", "X-Lakshman-Session": token },
+    headers: { "Content-Type": "application/json", "X-Lakshman-Session": token,
+      ...(authorization ? { Authorization: authorization } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: "no-store",
     signal,
@@ -214,7 +215,8 @@ export default function LakshmanBank() {
                 event.preventDefault();
                 clearReview();
                 void run(async () => setReview(await bankRequest("/transfers", session,
-                  {beneficiary_id: beneficiary, amount_minor: parseAmount(amount)})));
+                  {beneficiary_id: beneficiary, amount_minor: parseAmount(amount)}, undefined,
+                  localStorage.getItem("rekha_token") ? `Bearer ${localStorage.getItem("rekha_token")}` : undefined)));
               }}><h2>Transfer from savings</h2>
                 <p>Available {money(account.balance_minor)} · Limit {money(account.limit_minor)}</p>
                 <label>Beneficiary<select value={beneficiary} onChange={event => {setBeneficiary(event.target.value); clearReview();}}>
