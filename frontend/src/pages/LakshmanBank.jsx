@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, Building2, Landmark, ListChecks, ShieldCheck, Users, Wallet } from "lucide-react";
 import "./LakshmanBank.css";
 
-const API = (import.meta.env.VITE_API_URL || "http://localhost:8000") + "/api/lakshman";
+const API = (import.meta.env.VITE_API_URL || "") + "/api/lakshman";
 const STORAGE_KEY = "lakshman-demo-session";
 const INR = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
 const money = (paise) => INR.format(paise / 100);

@@ -13,7 +13,7 @@ export default function UpiPhone({
   const isSafe = status === "safe";
 
   return (
-    <div className="w-[340px] sm:w-[370px] h-[680px] bg-white text-[#151A2D] rounded-[36px] border-[3px] border-[#151A2D] shadow-xl flex flex-col justify-between overflow-hidden select-none">
+    <div className="w-full max-w-[370px] min-h-[620px] sm:min-h-[680px] bg-white text-[#151A2D] rounded-[36px] border-[3px] border-[#151A2D] shadow-xl flex flex-col justify-between overflow-hidden select-none">
       {/* Status Bar */}
       <div className="px-6 pt-3 pb-2 flex items-center justify-between text-xs font-semibold text-[#151A2D]/80">
         <span className="tabular-nums">9:41</span>
@@ -30,7 +30,7 @@ export default function UpiPhone({
         <div className="text-xs text-[#151A2D]/60 mt-0.5">{upiId}</div>
 
         {/* 56px Amount */}
-        <div className="mt-4 text-[56px] leading-none font-bold tracking-tight tabular-nums">
+        <div className="mt-4 text-[clamp(2.25rem,7vw,3.5rem)] leading-none font-bold tracking-tight tabular-nums">
           ₹{Number(amount || 0).toLocaleString("en-IN")}
         </div>
       </div>
