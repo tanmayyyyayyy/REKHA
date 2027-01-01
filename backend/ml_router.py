@@ -114,6 +114,11 @@ def graph_rings(min_accounts: int = 2) -> dict[str, Any]:
     return _GRAPH.detect_fraud_rings(min_accounts=min_accounts)
 
 
+@router.get("/api/v1/graph/traverse/{account_id}")
+def graph_traverse(account_id: str, max_hops: int = 2) -> dict[str, Any]:
+    return _GRAPH.discover_connected_accounts(account_id=account_id, max_hops=max_hops)
+
+
 @router.get("/api/v1/intelligence/history")
 def intelligence_history(
     limit: int = 20,

@@ -136,3 +136,62 @@ class FraudGraphAdapter:
         ]
         return {"backend": self.backend, "shared_payees": payees, "shared_devices": devices}
 
+    def discover_connected_accounts(self, account_id: str, max_hops: int = 2) -> dict[str, Any]:
+        """Multi-hop BFS/Cypher traversal discovering connected accounts and path explanations."""
+        start = account_id.strip().lower()
+        hops = max(1, min(int(max_hops), 4))
+        if self._driver is not None:
+            with self._driver.session() as session:
+                records = session.run(
+                    f"MATCH p = (a:Account {{id: $start}})-[:PAID|USED_DEVICE*2..{hops * 2}]-(b:Account) "
+                    "WHERE b.id <> $start "
+                    "RETURN DISTINCT b.id AS account_id, [n IN nodes(p) | coalesce(n.id, n.upi_id)] AS path "
+                    "LIMIT 50",
+                    start=start,
+                )
+                connected = [
+                    {"account_id": r["account_id"], "path": list(r["path"]), "hops": max(1, (len(r["path"]) - 1) // 2)}
+                    for r in records
+                ]
+            return {"backend": self.backend, "account_id": start, "max_hops": hops, "connected_accounts": connected}
+
+        # Build undirected bipartite adjacency map: account <-> payee/device
+        adj: dict[str, set[str]] = {}
+        for payee, accts in self._memory_payee_accounts.items():
+            pnode = f"payee:{payee}"
+            for a in accts:
+                anode = f"account:{a}"
+                adj.setdefault(anode, set()).add(pnode)
+                adj.setdefault(pnode, set()).add(anode)
+        for dev, accts in self._memory_device_accounts.items():
+            dnode = f"device:{dev}"
+            for a in accts:
+                anode = f"account:{a}"
+                adj.setdefault(anode, set()).add(dnode)
+                adj.setdefault(dnode, set()).add(anode)
+
+        start_node = f"account:{start}"
+        visited: set[str] = {start_node}
+        queue: list[tuple[str, list[str]]] = [(start_node, [start_node])]
+        connected: list[dict[str, Any]] = []
+
+        while queue:
+            node, path = queue.pop(0)
+            acct_hops = (len(path) - 1) // 2
+            if acct_hops >= hops:
+                continue
+            for nxt in adj.get(node, ()):
+                if nxt in visited:
+                    continue
+                visited.add(nxt)
+                new_path = path + [nxt]
+                if nxt.startswith("account:") and nxt != start_node:
+                    connected.append({
+                        "account_id": nxt.split(":", 1)[1],
+                        "hops": (len(new_path) - 1) // 2,
+                        "path": new_path,
+                    })
+                queue.append((nxt, new_path))
+
+        return {"backend": self.backend, "account_id": start, "max_hops": hops, "connected_accounts": connected}
+

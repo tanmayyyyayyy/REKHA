@@ -115,3 +115,16 @@ def test_investigation_persistence_search_and_detail():
     listed = intelligence_history(q="TXN_PERSIST_99", limit=10)
     assert any(item["investigation_id"] == inv_id for item in listed["items"])
 
+
+def test_multihop_graph_traversal():
+    from ml_pipeline.neo4j_adapter import FraudGraphAdapter
+
+    g = FraudGraphAdapter(uri="")
+    g.record_transaction_relation("acct_a", "p1@upi", device_id="dev_x")
+    g.record_transaction_relation("acct_b", "mule@upi", device_id="dev_x")
+    g.record_transaction_relation("acct_c", "mule@upi", device_id="dev_z")
+    res = g.discover_connected_accounts("acct_a", max_hops=2)
+    ids = {c["account_id"]: c["hops"] for c in res["connected_accounts"]}
+    assert ids.get("acct_b") == 1
+    assert ids.get("acct_c") == 2
+
