@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import FraudNetworkGraph from "./FraudNetworkGraph";
 
 const API = import.meta.env.VITE_API_URL || "";
 
@@ -591,6 +592,7 @@ export default function MlIntelligencePanel() {
           )}
         </div>
       </div>
+      <FraudNetworkGraph rings={rings} />
     </section>
   );
 }
