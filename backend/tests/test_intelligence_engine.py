@@ -53,3 +53,27 @@ def test_xgboost_live_predict_with_transaction_shap():
     assert len(res["explanations"]) > 0
     assert {"feature", "shap_value", "impact"} <= set(res["explanations"][0].keys())
 
+
+def test_investigate_workflow_and_monitoring():
+    from ml_router import intelligence_investigate, ml_monitoring
+
+    res = intelligence_investigate({
+        "transaction_id": "TXN_E2E_1",
+        "payee_upi_id": "unknown@upi",
+        "step": 400,
+        "type": "TRANSFER",
+        "amount": 150000,
+        "oldbalanceOrg": 150000,
+        "newbalanceOrig": 0,
+        "oldbalanceDest": 0,
+        "newbalanceDest": 0,
+    })
+    assert "ml_prediction" in res
+    assert "graph" in res
+    assert "unified_assessment" in res
+    assert res["unified_assessment"]["missing_signals_tolerated"] is True
+
+    mon = ml_monitoring()
+    assert mon["prediction_count"] >= 1
+    assert "risk_distribution" in mon
+

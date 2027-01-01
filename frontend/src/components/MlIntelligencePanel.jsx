@@ -33,6 +33,24 @@ export default function MlIntelligencePanel() {
   const [unifiedLoading, setUnifiedLoading] = useState(false);
   const [unifiedError, setUnifiedError] = useState("");
 
+  const [payeeUpi, setPayeeUpi] = useState("unknown@upi");
+  const [investigation, setInvestigation] = useState(null);
+  const [invLoading, setInvLoading] = useState(false);
+  const [invError, setInvError] = useState("");
+
+  const [monitoring, setMonitoring] = useState(null);
+  const [monError, setMonError] = useState("");
+
+  const fetchMonitoring = () => {
+    fetch(`${API}/api/v1/ml/monitoring`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Monitoring ${r.status}`))))
+      .then((d) => {
+        setMonitoring(d);
+        setMonError("");
+      })
+      .catch((err) => setMonError(err.message || "Monitoring unavailable."));
+  };
+
   useEffect(() => {
     Promise.all([
       fetch(`${API}/api/v1/ml/model/status`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Status ${r.status}`)))),
@@ -43,7 +61,34 @@ export default function MlIntelligencePanel() {
         setMetricsData(m);
       })
       .catch((err) => setLoadError(err.message || "Unable to reach ML API."));
+
+    fetchMonitoring();
+    const timer = setInterval(fetchMonitoring, 15000);
+    return () => clearInterval(timer);
   }, []);
+
+  const runInvestigate = async () => {
+    setInvLoading(true);
+    setInvError("");
+    try {
+      const res = await fetch(`${API}/api/v1/intelligence/investigate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...txForm, payee_upi_id: payeeUpi }),
+      });
+      if (!res.ok) throw new Error(`Investigate failed (${res.status})`);
+      const data = await res.json();
+      setInvestigation(data);
+      setPred(data.ml_prediction || null);
+      setUnified(data.unified_assessment || null);
+      fetchMonitoring();
+    } catch (err) {
+      setInvError(err.message || "Investigation request failed.");
+      setInvestigation(null);
+    } finally {
+      setInvLoading(false);
+    }
+  };
 
   const runPredict = async () => {
     setPredLoading(true);
@@ -256,6 +301,108 @@ export default function MlIntelligencePanel() {
               <p className="text-xs text-slate-500">
                 Unavailable signals (Call deepfake, Telecom SIM-swap, live Neo4j graph) are treated as unavailable—not negative findings.
               </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-slate-200 p-4">
+          <h3 className="text-base font-semibold text-slate-900">End-to-End Investigation Workflow</h3>
+          <p className="mt-1 text-xs text-slate-500">
+            XGBoost → SHAP → Graph → Unified Engine (POST /api/v1/intelligence/investigate).
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <input
+              type="text"
+              value={payeeUpi}
+              onChange={(e) => setPayeeUpi(e.target.value)}
+              placeholder="Payee UPI ID"
+              className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+            />
+            <button
+              type="button"
+              onClick={runInvestigate}
+              disabled={invLoading}
+              className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-50"
+            >
+              {invLoading ? "Investigating…" : "Run Investigation"}
+            </button>
+          </div>
+          {invError && <p className="mt-2 text-sm text-red-600">{invError}</p>}
+          {investigation && (
+            <div className="mt-4 space-y-2 rounded-lg bg-slate-50 p-3 text-sm">
+              <div className="flex items-center justify-between">
+                <span>
+                  Graph: <strong className="font-mono">{investigation.graph?.backend}</strong> · Risk:{" "}
+                  <strong>{investigation.graph?.graph_risk}</strong>
+                </span>
+                <span className="text-xs text-slate-600">
+                  Distinct reporters: <strong>{investigation.graph?.distinct_reporters ?? 0}</strong>
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>
+                  Final Risk: <strong>{investigation.unified_assessment?.final_risk}</strong> (
+                  {investigation.unified_assessment?.risk_score}/100)
+                </span>
+                <span
+                  className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${
+                    BADGE[investigation.unified_assessment?.final_risk] || BADGE.UNKNOWN
+                  }`}
+                >
+                  {investigation.unified_assessment?.recommended_action}
+                </span>
+              </div>
+              <p className="text-xs text-slate-700">
+                Human Approval Required:{" "}
+                <strong>{investigation.unified_assessment?.human_approval_required ? "Yes (Guardian)" : "No"}</strong>
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-slate-200 p-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-semibold text-slate-900">Model Monitoring</h3>
+            <button
+              type="button"
+              onClick={fetchMonitoring}
+              className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Refresh
+            </button>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">Live runtime telemetry (GET /api/v1/ml/monitoring, polls every 15s).</p>
+          {monError && <p className="mt-2 text-sm text-red-600">{monError}</p>}
+          {!monitoring && !monError && <p className="mt-3 text-sm text-slate-500">Loading monitoring data…</p>}
+          {monitoring && (
+            <div className="mt-3 space-y-2 text-sm">
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-lg bg-slate-50 p-2">
+                  <span className="block text-xs text-slate-500">Model Version</span>
+                  <strong className="font-mono text-xs">{monitoring.model_version}</strong>
+                </div>
+                <div className="rounded-lg bg-slate-50 p-2">
+                  <span className="block text-xs text-slate-500">Graph Backend</span>
+                  <strong className="font-mono text-xs">{monitoring.graph_backend}</strong>
+                </div>
+                <div className="rounded-lg bg-slate-50 p-2">
+                  <span className="block text-xs text-slate-500">Predictions</span>
+                  <strong>{monitoring.prediction_count}</strong>
+                </div>
+                <div className="rounded-lg bg-slate-50 p-2">
+                  <span className="block text-xs text-slate-500">Avg Latency</span>
+                  <strong>{monitoring.avg_latency_ms} ms</strong>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1 text-xs">
+                {Object.entries(monitoring.risk_distribution || {}).map(([lvl, cnt]) => (
+                  <span key={lvl} className={`rounded-full border px-2 py-0.5 font-semibold ${BADGE[lvl] || BADGE.UNKNOWN}`}>
+                    {lvl}: {cnt}
+                  </span>
+                ))}
+              </div>
             </div>
           )}
         </div>
