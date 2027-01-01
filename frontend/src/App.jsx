@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import DemoPage from "./pages/DemoPage";
 import { ProductHome } from "./pages/ProductFlow";
@@ -8,11 +9,14 @@ import MerchantCheckout from "./pages/MerchantCheckout";
 import LakshmanBank from "./pages/LakshmanBank";
 import PublicHome from "./pages/PublicHome";
 
+const StatementImport = lazy(() => import("./pages/StatementImport"));
+
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<PublicHome />} />
+        <Route path="/statements" element={<Suspense fallback={<p role="status">Opening statement workspace…</p>}><StatementImport /></Suspense>} />
         <Route path="/check" element={<ProductHome />} />
         <Route path="/home" element={<PublicHome />} />
         <Route path="/guardian" element={<GuardianPage />} />
