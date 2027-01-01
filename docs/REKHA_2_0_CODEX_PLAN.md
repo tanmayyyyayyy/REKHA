@@ -29,30 +29,6 @@ All REKHA 2.0 statement/analytics routes remain **behind feature flags** (`VITE_
 
 ---
 
-## Phase-by-Phase Roadmap (8-Week Estimate)
-
-1. **Week 1 — Strengthen Existing Architecture**
-   - Security audit, DB hardening, auth/RBAC validation, rate limiting, automated tests.
-   - Never collect UPI PINs, OTPs, or banking passwords.
-   - Disable demo credentials and simulated endpoints in production.
-2. **Week 2–3 — Hybrid AI Engine**
-   - Datasets: PaySim, IEEE-CIS, Credit Card Fraud, SMS Spam Collection, PhishTank, AMLSim, plus a separate India-specific synthetic UPI evaluation set.
-   - Baseline comparison: **Transaction-only** vs **72-hour contextual engine** vs **Hybrid AI (XGBoost + Isolation Forest + rules)**.
-   - Metrics: Fraud Recall, Precision, PR-AUC, False Positive Rate, Early Detection Rate, Detection Lead Time, Financial Loss Prevented, P95 Latency.
-3. **Week 4 — Multimodal Scam Intelligence**
-   - Upgrade screenshot/invoice OCR (Tesseract → PaddleOCR where supported), URL phishing checks, refund-vs-outgoing QR mismatch, and invoice payee verification.
-   - Consented call transcript analysis (Whisper) for digital arrest / fake police / fake bank officer / OTP requests.
-4. **Week 5 — Personal & Family Protection**
-   - Per-user behavioural baseline profiles, trusted recipients, adaptive cooling-off periods, small-payment trap detection, and consent-based Guardian mode with appeal/independent verification.
-5. **Week 6 — Dynamic Fraud Intelligence Network**
-   - Link reported UPI IDs, phone numbers, domains, and transaction edges with distinct-account verification to prevent malicious false reporting.
-6. **Week 7 — Customer Protection Experience**
-   - Regional-language AI safety assistant (8 Indian languages already supported on `/check` UI + sidebar), voice alerts, accessible dashboard, and Emergency Recovery Centre (`1930`, `cybercrime.gov.in`, `Chakshu`, evidence PDF/CSV export).
-7. **Week 8 — Evaluation & Deployment**
-   - Benchmarks, security testing, latency profiling, model monitoring (MLflow), Docker/CI, and safe rollout.
-
----
-
 ## Security & Safety Requirements (Non-Negotiable)
 
 - Never collect UPI PINs, OTPs, or banking passwords.
