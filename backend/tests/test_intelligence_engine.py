@@ -174,8 +174,12 @@ def test_bank_provider_registry_explicit_sandbox_status():
 
     reg = ProviderRegistry()
     assert reg.status()["mode"] == "sandbox_only"
+    assert reg.status()["psp_adapter"] == "SandboxPspPaymentAdapter"
     hold = reg.bank.place_hold("TXN_1", "Guardian review")
     assert hold["enforced_by_bank"] is False
+    psp = reg.psp.verify_payment_status("UPI_REF_1")
+    assert psp["status"] == "unavailable"
+    assert psp["verified"] is None
     sim = reg.telecom.check_recent_sim_swap("hash_abc")
     assert sim["status"] == "unavailable"
     assert sim["sim_swap_detected"] is None
