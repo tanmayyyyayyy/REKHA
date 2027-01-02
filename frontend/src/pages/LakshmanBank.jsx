@@ -7,6 +7,7 @@ const API = (import.meta.env.VITE_API_URL || "http://localhost:8000") + "/api/la
 const PaymentFinancialInsights = lazy(() => import("./PaymentFinancialInsights.jsx"));
 const paymentInsightsEnabled = import.meta.env.VITE_REKHA_V2_FINANCIAL_PROFILE === "true" &&
   import.meta.env.VITE_REKHA_V2_PAYMENT_INSIGHTS === "true";
+const hybridAssessmentEnabled = import.meta.env.VITE_REKHA_V2_HYBRID_ASSESSMENT === "true";
 const STORAGE_KEY = "lakshman-demo-session";
 const INR = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
 const money = (paise) => INR.format(paise / 100);
@@ -32,6 +33,25 @@ const assessmentCopy = {
     observed: "पिछले भुगतान मिले", notObserved: "इस प्रोफ़ाइल में प्राप्तकर्ता का सटीक मिलान नहीं मिला",
     recipientUnavailable: "प्राप्तकर्ता का इतिहास उपलब्ध नहीं", scoreNote: "यह नियम-आधारित अनुमान है, प्रमाणित धोखाधड़ी संभावना नहीं।",
     source: "जानकारी का स्रोत", why: "यह क्यों मायने रखता है", action: "सुझाया गया कदम", coverage: "स्टेटमेंट अवधि", completeness: "डेटा पूर्णता" },
+};
+
+const modelStatusText = {
+  en: {
+    disabled: "Optional model inference is disabled; this review uses the available rules and evidence.",
+    incompatible: "No compatible model was used for this payment type; the review uses available rules and evidence.",
+    insufficient_input: "No model result was used because required input information is unavailable.",
+    unavailable: "No validated compatible model is available; the review uses available rules and evidence.",
+    inference_failure: "Model inference failed, so no model result was used. Review the available evidence.",
+    ready_compatible: "A compatible model may be used; its output must be shown with its evaluation limits.",
+  },
+  hi: {
+    disabled: "वैकल्पिक मॉडल बंद है; यह जांच उपलब्ध नियमों और संकेतों पर आधारित है।",
+    incompatible: "इस भुगतान प्रकार के लिए कोई संगत मॉडल इस्तेमाल नहीं हुआ; जांच उपलब्ध नियमों और संकेतों पर आधारित है।",
+    insufficient_input: "ज़रूरी जानकारी उपलब्ध नहीं थी, इसलिए मॉडल परिणाम इस्तेमाल नहीं हुआ।",
+    unavailable: "कोई सत्यापित संगत मॉडल उपलब्ध नहीं है; जांच उपलब्ध नियमों और संकेतों पर आधारित है।",
+    inference_failure: "मॉडल जांच विफल हुई, इसलिए उसका परिणाम इस्तेमाल नहीं हुआ। उपलब्ध संकेतों की समीक्षा करें।",
+    ready_compatible: "संगत मॉडल उपलब्ध हो सकता है; उसके परिणाम के साथ मूल्यांकन की सीमाएं दिखानी चाहिए।",
+  },
 };
 
 const hindiObservation = {
@@ -328,6 +348,11 @@ export default function LakshmanBank() {
                     <p><strong>{copy.limitations}:</strong> {review.result.assessment_context.limitations?.join(" ")}</p>
                     <p><strong>{copy.next}:</strong> {review.result.assessment_context.next_action}</p>
                     <small>{copy.scoreNote}</small>
+                    {hybridAssessmentEnabled && review.result.assessment_context.hybrid_assessment?.model &&
+                      <p className="lk-model-note" role="note">
+                        {modelStatusText[language][review.result.assessment_context.hybrid_assessment.model.state] ||
+                          modelStatusText[language].unavailable}
+                      </p>}
                   </section>}
                   <p>{reviewDecision === "HOLD" ? "Transfer held for simulated review. Verify recent account changes through your bank before proceeding."
                     : reviewDecision === "WARN" ? "Verify the recipient and amount independently before continuing."

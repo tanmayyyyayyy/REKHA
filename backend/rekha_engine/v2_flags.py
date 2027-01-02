@@ -15,6 +15,8 @@ class V2Flags:
     financial_analytics: bool = False
     financial_profile: bool = False
     payment_insights: bool = False
+    hybrid_assessment: bool = False
+    model_inference: bool = False
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "V2Flags":
@@ -33,4 +35,6 @@ class V2Flags:
             financial_analytics=active and enabled("STATEMENT_IMPORT") and enabled("FINANCIAL_ANALYTICS"),
             financial_profile=active and enabled("STATEMENT_IMPORT") and enabled("FINANCIAL_PROFILE"),
             payment_insights=active and enabled("STATEMENT_IMPORT") and enabled("FINANCIAL_PROFILE") and enabled("PAYMENT_INSIGHTS"),
+            hybrid_assessment=active and enabled("HYBRID_ASSESSMENT"),
+            model_inference=active and enabled("HYBRID_ASSESSMENT") and enabled("MODEL_INFERENCE"),
         )

@@ -1194,6 +1194,11 @@ export function ProductHome() {
                             : (lang === "hi" ? "उपलब्ध नहीं।" : "unavailable.")}
                     {lang === "hi" ? " नियम-आधारित स्कोर संभावना नहीं है और इस जांच में लाइव बैंक या डिवाइस की पुष्टि शामिल नहीं है।" : " The rule score is not a probability; this check has no live bank or device verification."}
                   </p>}
+                  {import.meta.env.VITE_REKHA_V2_HYBRID_ASSESSMENT === "true" &&
+                    result.assessment_context?.hybrid_assessment?.model && <p className="text-xs text-slate-700" role="note">
+                      {lang === "hi" ? "इस भुगतान के लिए संगत ML मॉडल इस्तेमाल नहीं हुआ; जांच उपलब्ध नियमों और संकेतों पर आधारित है।" :
+                        "No compatible ML model was used for this payment; the review uses available rules and evidence."}
+                    </p>}
                   {result.dont_pay_yet && (
                     <button type="button" onClick={() => setPaused(true)} disabled={paused}
                       className="w-full rounded-xl bg-[#CF3A36] py-3 text-sm font-semibold text-white disabled:opacity-60">

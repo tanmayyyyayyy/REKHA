@@ -48,6 +48,7 @@ from rekha_engine.profile_routes import router as profile_router
 from rekha_engine.financial_profile import retrieve_profile
 from rekha_engine.financial_profile import recipient_insights
 from rekha_engine.assessment_context import profile_assessment_context
+from rekha_engine.assessment_architecture import build_assessment_envelope
 from rekha_engine.v2_flags import V2Flags
 from rekha_engine.partner import (
     PartnerContext,
@@ -260,6 +261,7 @@ class Layer2Payload(BaseModel):
 class FusedPayload(BaseModel):
     layer1: Layer1Payload
     layer2: Layer2Payload
+    assessment_id: str | None = Field(default=None, min_length=1, max_length=80)
 
 
 class DecisionPayload(BaseModel):
@@ -656,6 +658,21 @@ def assess_lakshman(payload: dict[str, Any], personal_profile: dict[str, Any] | 
             "No configured rule crossed a warning band. Check the recipient and reason yourself before confirming."
         ),
     })
+    flags = V2Flags.from_env()
+    if flags.hybrid_assessment:
+        context["hybrid_assessment"] = build_assessment_envelope(
+            assessment_id=parsed.assessment_id or uuid.uuid4().hex,
+            transaction_domain="lakshman_simulation",
+            amount_minor=amount_minor,
+            transaction_type=parsed.layer1.transaction_type,
+            profile=context,
+            temporal_available=bool(parsed.layer2.events),
+            scam_inputs=[],
+            evidence=context["observations"],
+            hybrid_enabled=flags.hybrid_assessment,
+            model_enabled=flags.model_inference,
+            available_model_features={"amount_minor", "transaction_type", "recipient_identifier"},
+        )
     result["assessment_context"] = context
     return result
 
@@ -1365,6 +1382,32 @@ def create_payment_check(
         "direct_safety_warning": direct_safety_warning or message_signal,
         "next_action": (verification or "No warning signs were detected by the configured rules; verify the recipient and payment details yourself."),
     }
+    flags = V2Flags.from_env()
+    if flags.hybrid_assessment:
+        scam_inputs = []
+        if payload.request_message.strip():
+            scam_inputs.append("submitted_message")
+        if payload.qr_link:
+            scam_inputs.append("qr_intent")
+        if payload.invoice_payee:
+            scam_inputs.append("invoice_comparison")
+        if self_reported_yes:
+            scam_inputs.append("customer_safety_answers")
+        if report_count:
+            scam_inputs.append("community_reports")
+        assessment_context["hybrid_assessment"] = build_assessment_envelope(
+            assessment_id=check_id,
+            transaction_domain="upi_payment",
+            amount_minor=amount_minor,
+            transaction_type=res.transaction_type,
+            profile=profile_context,
+            temporal_available=bool(feed_events),
+            scam_inputs=scam_inputs,
+            evidence=evidence,
+            hybrid_enabled=flags.hybrid_assessment,
+            model_enabled=flags.model_inference,
+            available_model_features={"amount_minor", "transaction_type", "recipient_identifier"},
+        )
 
     return {
         "check_id": check_id,

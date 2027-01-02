@@ -201,3 +201,28 @@ The detailed before/after scenario table and manual walkthrough are in `docs/pha
 ### Remaining constraints
 
 The score remains unvalidated rule logic; a P95 observation is descriptive only. The general check flow cannot exactly match hashed statement recipient names because it does not have a trusted name mapping. Neither payment flow can verify real banks, devices, recipient ownership or UPI status. Lakshman remains a process-local simulation. No real payment was executed and no datasets/models were added.
+
+## Phase 4 — Hybrid assessment architecture and model compatibility gate
+
+Work is isolated on `codex/rekha-2-phase-4-integration`, based on the Phase 3C integration branch. Remote branches were fetched and inspected only. Phase 4 does not merge, rewrite or train on the other developer's ML branch.
+
+The additive `phase4-assessment-v1` contract composes component availability/version, current paise amount, source-labelled evidence, timestamp availability, deduplication quality and optional-model status. It reuses the existing profile, Layer 1/Layer 2, recipient and scam-evidence paths; it changes no scoring weights. A bounded in-process monitor stores aggregate component-state counts and assembly latency only.
+
+The remote main/feature branch includes a tracked XGBoost JSON artifact `fraud_xgb.json` (`paysim_xgb_v1`) and repository-reported PaySim metrics. Its 11 features require PaySim step/type and origin/destination balances that the current UPI/Lakshman review cannot provide. The project environment has no XGBoost or SHAP dependency. The adapter contract therefore reports explicit status and never loads or predicts. It does not fill absent inputs with defaults. No compatible LightGBM artifact was found.
+
+The database remains plaintext SQLite/PostgreSQL at rest. Financial profile/analytics routes already require payer ownership and loopback, so the application still does not support deployed real-customer statements. See `docs/phase-4-hybrid-assessment.md` for the encryption deployment gate, model handoff checklist, scenario coverage, manual walkthrough and privacy limits.
+
+### Phase 4 verification
+
+| Check | Result |
+| --- | --- |
+| Full backend suite | 89 passed, 0 failed; one existing Starlette/httpx TestClient deprecation warning. |
+| Full frontend suite | 16 passed, 0 failed. |
+| Production build | Passed in 11.30s; statement and analytics pages remain separate lazy chunks; PDF worker remains 1.27 MB. |
+| Migration | Current local head `0003_payment_check_amount_minor`; Phase 4 adds no migration. |
+| Compile and whitespace | Python `compileall` passed; `git diff --check` passed with line-ending notices only. |
+| Synthetic `/api/checks` | 100 calls; P50 23.780 ms, P95 31.116 ms. |
+| Synthetic Lakshman review | 80 calls; P50 16.484 ms, P95 31.211 ms. |
+| CPU / memory | 3.2969 process CPU seconds for the run; RSS start 101,277,696 bytes / end 112,766,976 bytes; Python traced peak 4,888,061 bytes. |
+
+Command: `python scripts/phase4_assessment_benchmark.py` from `backend`. It creates a temporary SQLite database and uses fictional requests. RSS is sampled only before/after and Python tracing excludes native allocations. Model inference was requested for compatibility-gate coverage but no model artifact was loaded and no prediction was generated. These results are local in-process measurements, not hosted or production performance.

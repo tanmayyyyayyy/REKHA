@@ -193,6 +193,7 @@ def bank_router(demo_enabled, assess, personal_profile=None):
             check_transfer(account, recipient, body.amount_minor)
             if len(account["reviews"]) >= 100:
                 raise HTTPException(429, "Demo assessment limit reached. Start a fresh account.")
+            review_id = uuid4().hex
             now = datetime.now(timezone.utc)
             events = [{"event_type": event["event_type"], "hours_ago": hours}
                       for event in account["events"]
@@ -207,6 +208,7 @@ def bank_router(demo_enabled, assess, personal_profile=None):
                            "amount": float(Decimal(body.amount_minor) / 100),
                            "note": "", "is_new_beneficiary": recipient["introduced_in_demo"]},
                 "layer2": {"events": events},
+                "assessment_id": review_id,
             }, profile)
             # Only completed debits to this newly introduced recipient qualify.
             recent_small_payment = next((
@@ -222,7 +224,6 @@ def bank_router(demo_enabled, assess, personal_profile=None):
             decision = assessment_decision(result)
             if escalation and decision == "ALLOW":
                 decision = "WARN"
-            review_id = uuid4().hex
             review = {"review_id": review_id, "beneficiary_id": body.beneficiary_id,
                       "amount_minor": body.amount_minor, "decision": decision, "escalation": escalation,
                       "result": result, "status": "ASSESSED", "revision": account["revision"]}
