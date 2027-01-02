@@ -8,7 +8,7 @@ export default defineConfig({
     proxy: {
       "/local-rekha-api": {
         target: `http://127.0.0.1:${process.env.REKHA_LOCAL_API_PORT || "8000"}`,
-        rewrite: path => path.replace(/^\/local-rekha-api/, "/api"),
+        rewrite: path => path.replace(/^\/local-rekha-api/, ""),
       },
     },
   },

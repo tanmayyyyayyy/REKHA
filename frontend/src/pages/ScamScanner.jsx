@@ -5,7 +5,9 @@ import SidebarLayout from "../components/SidebarLayout";
 import { compareInvoiceDetails, validateScannerFile } from "../scam-scanner/validate.js";
 import "./ScamScanner.css";
 
-const API = import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : "/local-rekha-api";
+// API paths below include the /api route prefix. Keep the configured base at
+// the server root so both the direct backend URL and Vite proxy resolve once.
+const API = import.meta.env.VITE_API_URL || "/local-rekha-api";
 const ENABLED = import.meta.env.VITE_REKHA_V2_ENABLED === "true" && import.meta.env.VITE_REKHA_V2_MULTIMODAL_SCANNER === "true";
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_TEXT = 24_000;
