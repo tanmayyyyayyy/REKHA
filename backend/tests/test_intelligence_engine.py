@@ -36,6 +36,10 @@ def test_multi_signal_escalates_to_critical_with_human_approval():
 
 
 def test_xgboost_live_predict_with_transaction_shap():
+    import pytest
+
+    pytest.importorskip("numpy")
+    pytest.importorskip("xgboost")
     from ml_pipeline.predict import predict_transaction
 
     res = predict_transaction({
