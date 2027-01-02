@@ -1,0 +1,81 @@
+{
+  "registry_schema_version": "1.0",
+  "updated_at": "2027-01-02",
+  "application_policy": "Only entries with validation_status=validated, compatibility_status=compatible, intact artifacts, and every required gate passing may be considered for a later integration review. Registry presence never enables inference.",
+  "dataset": {
+    "source": "skullagos5246/upi-transactions-2024-dataset",
+    "snapshot": "last updated 2025-06-14; source file upi_transactions_2024.csv; numeric dataset version not exposed by Kaggle CLI metadata",
+    "license": "CC0-1.0 as reported by Kaggle metadata; verify source terms again before redistribution",
+    "provenance": "Author-described synthetic UPI data; fraud label generation and independent adjudication are not documented",
+    "rows": 250000,
+    "fraud_labels": 480,
+    "fraud_label_rate": 0.00192,
+    "supported_domain": "synthetic UPI transaction benchmark only"
+  },
+  "models": [
+    {
+      "name": "logistic_regression_unweighted_baseline",
+      "version": "rekha-4b-kernel-v6",
+      "training_date": "2027-01-02",
+      "dataset_source": "skullagos5246/upi-transactions-2024-dataset",
+      "dataset_version": "2025-06-14 snapshot; source CSV checksum recorded in ignored Kaggle output manifest",
+      "supported_transaction_domain": "synthetic UPI benchmark only",
+      "required_features": ["amount_inr", "transaction_type"],
+      "evaluation_metrics": {"test_prevalence": 0.001787, "pr_auc": 0.002237, "roc_auc": 0.530032, "precision": 0.0, "recall": 0.0, "f1": 0.0, "false_positive_rate": 0.0, "false_negative_rate": 1.0, "confusion_tn_fp_fn_tp": [37433, 0, 67, 0]},
+      "artifact_location": "ignored Kaggle output evaluation_metrics.json:model_results.logistic_regression_unweighted_baseline",
+      "artifact_sha256": "7da1c425241eba6ae9fee4137c5f1541351debf5dfd2300d728653f52c2f2268",
+      "validation_status": "rejected",
+      "compatibility_status": "incompatible",
+      "application_allowed": false,
+      "known_limitations": ["unverified synthetic labels", "no positive predictions at the evaluated threshold", "evaluation metrics are dataset-specific", "not compatible with REKHA customer payment inference"]
+    },
+    {
+      "name": "logistic_regression_balanced",
+      "version": "rekha-4b-kernel-v6",
+      "training_date": "2027-01-02",
+      "dataset_source": "skullagos5246/upi-transactions-2024-dataset",
+      "dataset_version": "2025-06-14 snapshot; source CSV checksum recorded in ignored Kaggle output manifest",
+      "supported_transaction_domain": "synthetic UPI benchmark only",
+      "required_features": ["amount_inr", "transaction_type"],
+      "evaluation_metrics": {"test_prevalence": 0.001787, "pr_auc": 0.001968, "roc_auc": 0.515472, "precision": 0.002092, "recall": 0.477612, "f1": 0.004165, "false_positive_rate": 0.407849, "false_negative_rate": 0.522388, "confusion_tn_fp_fn_tp": [22166, 15267, 35, 32]},
+      "artifact_location": "ignored Kaggle output evaluation_metrics.json:model_results.logistic_regression_balanced",
+      "artifact_sha256": "7da1c425241eba6ae9fee4137c5f1541351debf5dfd2300d728653f52c2f2268",
+      "validation_status": "rejected",
+      "compatibility_status": "incompatible",
+      "application_allowed": false,
+      "known_limitations": ["unverified synthetic labels", "false-positive rate about 40.8%", "held-out PR-AUC near test prevalence", "not compatible with REKHA customer payment inference"]
+    },
+    {
+      "name": "xgboost",
+      "version": "rekha-4b-kernel-v6",
+      "training_date": "2027-01-02",
+      "dataset_source": "skullagos5246/upi-transactions-2024-dataset",
+      "dataset_version": "2025-06-14 snapshot; source CSV checksum recorded in ignored Kaggle output manifest",
+      "supported_transaction_domain": "synthetic UPI benchmark only",
+      "required_features": ["amount_inr", "transaction_type"],
+      "evaluation_metrics": {"test_prevalence": 0.001787, "pr_auc": 0.002132, "roc_auc": 0.563196, "precision": 0.002163, "recall": 0.358209, "f1": 0.004300, "false_positive_rate": 0.295782, "false_negative_rate": 0.641791, "confusion_tn_fp_fn_tp": [26361, 11072, 43, 24]},
+      "artifact_location": "ignored Kaggle output xgboost_model.json",
+      "artifact_sha256": "66c484cf9146a550172c883579a6471ba1766e713e8ec13da98520d05de7c65a",
+      "validation_status": "rejected",
+      "compatibility_status": "incompatible",
+      "application_allowed": false,
+      "known_limitations": ["unverified synthetic labels", "false-positive rate about 29.6%", "held-out PR-AUC near test prevalence", "not compatible with REKHA customer payment inference"]
+    },
+    {
+      "name": "lightgbm",
+      "version": "rekha-4b-kernel-v6",
+      "training_date": "2027-01-02",
+      "dataset_source": "skullagos5246/upi-transactions-2024-dataset",
+      "dataset_version": "2025-06-14 snapshot; source CSV checksum recorded in ignored Kaggle output manifest",
+      "supported_transaction_domain": "synthetic UPI benchmark only",
+      "required_features": ["amount_inr", "transaction_type"],
+      "evaluation_metrics": {"test_prevalence": 0.001787, "pr_auc": 0.002520, "roc_auc": 0.569566, "precision": 0.002309, "recall": 0.417910, "f1": 0.004592, "false_positive_rate": 0.323244, "false_negative_rate": 0.582090, "confusion_tn_fp_fn_tp": [25333, 12100, 39, 28]},
+      "artifact_location": "ignored Kaggle output lightgbm_model.txt",
+      "artifact_sha256": "7af89c4b8ad6d4840921127c3aa1c839863855e3db2dc8761baf0dc1cb078c2b",
+      "validation_status": "rejected",
+      "compatibility_status": "incompatible",
+      "application_allowed": false,
+      "known_limitations": ["unverified synthetic labels", "false-positive rate about 32.3%", "held-out PR-AUC near test prevalence", "not compatible with REKHA customer payment inference"]
+    }
+  ]
+}

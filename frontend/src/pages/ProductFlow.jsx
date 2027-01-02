@@ -1196,8 +1196,8 @@ export function ProductHome() {
                   </p>}
                   {import.meta.env.VITE_REKHA_V2_HYBRID_ASSESSMENT === "true" &&
                     result.assessment_context?.hybrid_assessment?.model && <p className="text-xs text-slate-700" role="note">
-                      {lang === "hi" ? "इस भुगतान के लिए संगत ML मॉडल इस्तेमाल नहीं हुआ; जांच उपलब्ध नियमों और संकेतों पर आधारित है।" :
-                        "No compatible ML model was used for this payment; the review uses available rules and evidence."}
+                      {lang === "hi" ? "सत्यापित संगत ML मॉडल उपलब्ध नहीं है; इस जांच में मॉडल अनुमान शामिल नहीं है और समीक्षा उपलब्ध नियमों व संकेतों पर आधारित है।" :
+                        "No validated compatible ML model is available; no model prediction is included, and the review uses available rules and evidence."}
                     </p>}
                   {result.dont_pay_yet && (
                     <button type="button" onClick={() => setPaused(true)} disabled={paused}

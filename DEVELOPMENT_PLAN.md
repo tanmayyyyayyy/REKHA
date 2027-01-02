@@ -256,3 +256,23 @@ parity (especially mapping the dataset transaction type to REKHA's PAY/QR and
 other types); use a temporally/group-isolated evaluation split; and require a
 held-out evaluation showing acceptable precision-recall and customer-impact
 tradeoffs. Do not ship the current synthetic benchmark artifacts.
+
+## Phase 4C — model registry and validation gate (completed locally)
+
+Added `ml/registry/model_registry.json` with the four Phase 4B candidates,
+actual held-out metrics, dataset snapshot/license metadata, artifact checksums,
+and explicit rejected/incompatible status. A model artifact cannot enable
+application use: the assessment architecture now requires a complete explicit
+validation report covering independent label quality, exact pre-payment
+feature compatibility, held-out evaluation, error tradeoffs, CPU stability,
+integrity, privacy, and calibration status. The current assessment envelope
+still generates no model prediction and does not alter payment scoring.
+
+Added `docs/phase-4c-model-readiness.md` and
+`docs/future-upi-data-collection-spec.md` covering rejection reasons, integration
+requirements, and an authorized future research/annotation protocol. Tests
+cover missing or rejected validation, failed gates, incompatible domains,
+missing features, and the no-prediction invariant. Verification: 92 backend
+tests, 16 frontend tests, 7 ML workspace checks, production build, and
+migration-head check passed. Current branch:
+`codex/rekha-2-phase-4c-model-readiness`; no push or main merge.

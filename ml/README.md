@@ -18,6 +18,9 @@ Kaggle.
   those libraries are available in Kaggle's CPU image.
 - `training/`, `evaluation/`, and `tests/` hold reproducible local utilities
   and checks; they never read application customer data.
+- `registry/model_registry.json` records Phase 4B models and checksums. Every
+  current candidate is rejected for payment inference. Registry presence is
+  not an activation mechanism; the backend validation gate must pass first.
 - `requirements.txt` is for an isolated optional research/inference
   environment. The exact Kaggle versions used are saved with each run's
   output metadata.
@@ -37,5 +40,10 @@ The first candidate is synthetic. Its metrics can measure reproducibility on
 that generated dataset only. They cannot establish UPI fraud accuracy or
 support customer-facing payment predictions. The current REKHA review contract
 does not provide a validated model feature vector, and the older PaySim model
-is not compatible. All trained artifacts remain experimental and inference
-stays disabled.
+is not compatible. The Phase 4B UPI experiment also remains rejected because
+its labels are not independently validated, held-out PR-AUC is close to
+prevalence, false-positive rates are high, and exact application feature
+parity has not been established. All trained artifacts remain experimental
+and inference stays disabled. See `../docs/phase-4c-model-readiness.md` and
+`../docs/future-upi-data-collection-spec.md` for the gate and research
+requirements.

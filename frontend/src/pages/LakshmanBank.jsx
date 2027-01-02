@@ -42,7 +42,7 @@ const modelStatusText = {
     insufficient_input: "No model result was used because required input information is unavailable.",
     unavailable: "No validated compatible model is available; the review uses available rules and evidence.",
     inference_failure: "Model inference failed, so no model result was used. Review the available evidence.",
-    ready_compatible: "A compatible model may be used; its output must be shown with its evaluation limits.",
+    ready_compatible: "A model passed the documented validation gates. This review still contains no model prediction.",
   },
   hi: {
     disabled: "वैकल्पिक मॉडल बंद है; यह जांच उपलब्ध नियमों और संकेतों पर आधारित है।",
@@ -50,7 +50,7 @@ const modelStatusText = {
     insufficient_input: "ज़रूरी जानकारी उपलब्ध नहीं थी, इसलिए मॉडल परिणाम इस्तेमाल नहीं हुआ।",
     unavailable: "कोई सत्यापित संगत मॉडल उपलब्ध नहीं है; जांच उपलब्ध नियमों और संकेतों पर आधारित है।",
     inference_failure: "मॉडल जांच विफल हुई, इसलिए उसका परिणाम इस्तेमाल नहीं हुआ। उपलब्ध संकेतों की समीक्षा करें।",
-    ready_compatible: "संगत मॉडल उपलब्ध हो सकता है; उसके परिणाम के साथ मूल्यांकन की सीमाएं दिखानी चाहिए।",
+    ready_compatible: "मॉडल ने दर्ज सत्यापन जांच पास की है। इस समीक्षा में फिर भी मॉडल का कोई अनुमान शामिल नहीं है।",
   },
 };
 

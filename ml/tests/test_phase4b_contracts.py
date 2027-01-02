@@ -1,5 +1,6 @@
 import json
 import hashlib
+import hashlib
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -13,6 +14,27 @@ spec.loader.exec_module(smoke)
 
 
 class Phase4BContractTests(unittest.TestCase):
+    def test_phase4c_registry_marks_every_research_model_rejected(self):
+        registry_path = ROOT / "ml" / "registry" / "model_registry.json"
+        registry = json.loads(registry_path.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(registry["models"]), 4)
+        for model in registry["models"]:
+            self.assertEqual(model["validation_status"], "rejected")
+            self.assertEqual(model["compatibility_status"], "incompatible")
+            self.assertFalse(model["application_allowed"])
+            self.assertEqual(len(model["artifact_sha256"]), 64)
+
+    def test_phase4c_registry_tree_artifact_hashes_match_local_outputs_when_present(self):
+        registry = json.loads((ROOT / "ml" / "registry" / "model_registry.json").read_text(encoding="utf-8"))
+        outputs = ROOT / "ml" / "artifacts" / "upi-benchmark" / "rekha_ml_outputs"
+        for model in registry["models"]:
+            name = model["name"]
+            artifact = {"xgboost": "xgboost_model.json", "lightgbm": "lightgbm_model.txt"}.get(name)
+            if not artifact or not (outputs / artifact).exists():
+                continue
+            digest = hashlib.sha256((outputs / artifact).read_bytes()).hexdigest()
+            self.assertEqual(digest, model["artifact_sha256"])
+
     def test_payment_feature_contract_uses_only_preconfirmation_fields(self):
         contract = json.loads((ROOT / "ml/contracts/rekha-prepayment-features.json").read_text(encoding="utf-8"))
         self.assertEqual(contract["assessment_time"], "before simulated payment confirmation")

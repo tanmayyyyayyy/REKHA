@@ -46,6 +46,33 @@ MODEL_STATES = {
     "inference_failure", "disabled",
 }
 
+VALIDATION_GATES = (
+    "dataset_provenance_verified",
+    "independent_label_quality_verified",
+    "feature_compatibility_verified",
+    "prepayment_availability_verified",
+    "held_out_evaluation_verified",
+    "false_positive_negative_reviewed",
+    "cpu_inference_stable",
+    "artifact_integrity_verified",
+    "privacy_review_passed",
+)
+
+
+def _validation_status(report: dict[str, Any] | None) -> tuple[str, list[str]]:
+    """Fail closed: an artifact is never sufficient to validate a model."""
+    if not isinstance(report, dict):
+        return "unvalidated", list(VALIDATION_GATES) + ["calibration_status"]
+    if report.get("status") in {"experimental", "rejected"}:
+        return str(report["status"]), []
+    missing = [gate for gate in VALIDATION_GATES if report.get(gate) is not True]
+    calibration = report.get("calibration_status")
+    if calibration not in {"calibrated", "not_applicable_documented"}:
+        missing.append("calibration_status")
+    if report.get("status") != "validated":
+        missing.append("status")
+    return ("validated", []) if not missing else ("pending", missing)
+
 
 def model_readiness(
     *,
@@ -55,11 +82,13 @@ def model_readiness(
     artifact_available: bool = False,
     manifest_verified: bool = False,
     inference_failed: bool = False,
+    validation_report: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Return model readiness only. Never loads or executes the artifact."""
     required = set(PAYSIM_XGB_CONTRACT["required_features"])
     supplied = set(available_features)
     missing = sorted(required - supplied)
+    validation_status, validation_missing = _validation_status(validation_report)
     if not enabled:
         state = "disabled"
         reason = "Optional model inference is disabled; no model output was used."
@@ -78,9 +107,14 @@ def model_readiness(
     elif not manifest_verified:
         state = "incompatible"
         reason = "Artifact metadata and preprocessing compatibility have not been verified."
+    elif validation_status != "validated":
+        state = "incompatible"
+        reason = ("Model validation was rejected; experimental results cannot be used for payment assessment."
+                  if validation_status == "rejected" else
+                  "No model passed the required validation gates; no model output was used.")
     else:
         state = "ready_compatible"
-        reason = "Artifact, feature contract, preprocessing, and transaction domain are marked compatible."
+        reason = "Artifact, feature contract, preprocessing, transaction domain, and validation gates passed."
     return {
         "state": state,
         "model_version": PAYSIM_XGB_CONTRACT["model_version"],
@@ -91,6 +125,11 @@ def model_readiness(
         "missing_inputs": missing,
         "reason": reason,
         "output_semantics": PAYSIM_XGB_CONTRACT["output_semantics"],
+        "availability": "available" if artifact_available else "unavailable",
+        "compatibility_status": "compatible" if state == "ready_compatible" else "incompatible",
+        "validation_status": validation_status,
+        "validation_missing_gates": validation_missing,
+        "application_allowed": state == "ready_compatible",
         "prediction": None,
     }
 
@@ -193,6 +232,7 @@ def build_assessment_envelope(
     available_model_features: Iterable[str] = (),
     model_artifact_available: bool = False,
     model_manifest_verified: bool = False,
+    model_validation_report: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compose explainability/provenance metadata; leave scores untouched."""
     started = perf_counter()
@@ -218,6 +258,7 @@ def build_assessment_envelope(
         available_features=available_model_features,
         artifact_available=model_artifact_available,
         manifest_verified=model_manifest_verified,
+        validation_report=model_validation_report,
     )
     components = [
         _component("current_payment", "available", available=["amount_minor", "transaction_type"],
@@ -241,6 +282,8 @@ def build_assessment_envelope(
                    reason="Only evidence submitted to this payment review is included; absence means unavailable, not clear."),
         _component("defensive_rules", "available", available=["layer1", "layer2"],
                    reason="Existing rule score retains its documented heuristic meaning."),
+        _component("optional_model", model["state"], available=["validation_status"],
+                   missing=model["validation_missing_gates"], reason=model["reason"]),
     ]
     if model["state"] not in MODEL_STATES:
         raise RuntimeError("Invalid optional model status")
@@ -249,13 +292,17 @@ def build_assessment_envelope(
     customer_model_status = {
         "state": model["state"],
         "version": model["model_version"],
+        "availability": model["availability"],
+        "compatibility_status": model["compatibility_status"],
+        "validation_status": model["validation_status"],
+        "application_allowed": model["application_allowed"],
         "reason": {
             "disabled": "Optional model assessment is disabled; no model output was used.",
             "incompatible": "No compatible model assessment was used for this payment.",
             "insufficient_input": "Required information was unavailable; no model output was used.",
             "unavailable": "No validated compatible model was available; no model output was used.",
             "inference_failure": "Model assessment failed; no model output was used.",
-            "ready_compatible": "A compatible model is available for this payment.",
+            "ready_compatible": "A model passed the documented compatibility and validation gates; no prediction was generated by this assessment envelope.",
         }[model["state"]],
         "prediction": None,
     }

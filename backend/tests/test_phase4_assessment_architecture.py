@@ -14,6 +14,19 @@ PAYSIM_FEATURES = {
     "step", "type_code", "amount", "oldbalanceOrg", "newbalanceOrig", "oldbalanceDest",
     "newbalanceDest", "orig_balance_delta", "dest_balance_delta", "orig_drained", "is_high_risk_type",
 }
+PASSING_VALIDATION = {
+    "status": "validated",
+    "dataset_provenance_verified": True,
+    "independent_label_quality_verified": True,
+    "feature_compatibility_verified": True,
+    "prepayment_availability_verified": True,
+    "held_out_evaluation_verified": True,
+    "false_positive_negative_reviewed": True,
+    "cpu_inference_stable": True,
+    "artifact_integrity_verified": True,
+    "privacy_review_passed": True,
+    "calibration_status": "not_applicable_documented",
+}
 
 
 @pytest.mark.parametrize(
@@ -29,7 +42,7 @@ PAYSIM_FEATURES = {
         ({"enabled": True, "transaction_domain": "paysim_synthetic_mobile_money", "available_features": PAYSIM_FEATURES,
           "artifact_available": True, "manifest_verified": True, "inference_failed": True}, "inference_failure"),
         ({"enabled": True, "transaction_domain": "paysim_synthetic_mobile_money", "available_features": PAYSIM_FEATURES,
-          "artifact_available": True, "manifest_verified": True}, "ready_compatible"),
+          "artifact_available": True, "manifest_verified": True}, "incompatible"),
         ({"enabled": True, "transaction_domain": "paysim_synthetic_mobile_money", "available_features": PAYSIM_FEATURES,
           "artifact_available": True, "manifest_verified": False}, "incompatible"),
     ],
@@ -44,6 +57,39 @@ def test_model_compatibility_gate_has_explicit_states_and_never_makes_a_predicti
         assert "not been verified" in status["reason"]
     if expected == "insufficient_input":
         assert "step" in status["missing_inputs"]
+    if expected == "incompatible" and kwargs.get("artifact_available"):
+        assert status["application_allowed"] is False
+        assert status["validation_status"] == "unvalidated"
+
+
+def test_model_requires_every_validation_gate_in_addition_to_artifact_and_schema():
+    common = {"enabled": True, "transaction_domain": "paysim_synthetic_mobile_money",
+              "available_features": PAYSIM_FEATURES, "artifact_available": True, "manifest_verified": True}
+    status = model_readiness(**common, validation_report=PASSING_VALIDATION)
+    assert status["state"] == "ready_compatible"
+    assert status["application_allowed"] is True
+    assert status["validation_status"] == "validated"
+    assert status["prediction"] is None
+
+    incomplete = {**PASSING_VALIDATION, "privacy_review_passed": False}
+    status = model_readiness(**common, validation_report=incomplete)
+    assert status["state"] == "incompatible"
+    assert status["validation_status"] == "pending"
+    assert "privacy_review_passed" in status["validation_missing_gates"]
+    assert status["application_allowed"] is False
+
+
+@pytest.mark.parametrize("rejected_status", ["experimental", "rejected"])
+def test_rejected_model_never_passes_validation_gate(rejected_status):
+    status = model_readiness(
+        enabled=True, transaction_domain="paysim_synthetic_mobile_money", available_features=PAYSIM_FEATURES,
+        artifact_available=True, manifest_verified=True,
+        validation_report={**PASSING_VALIDATION, "status": rejected_status},
+    )
+    assert status["state"] == "incompatible"
+    assert status["validation_status"] == rejected_status
+    assert status["application_allowed"] is False
+    assert status["prediction"] is None
 
 
 def test_evidence_is_minimized_and_only_stable_observation_ids_are_deduplicated():
@@ -88,6 +134,10 @@ def test_envelope_binds_exact_amount_marks_unavailable_context_and_keeps_model_o
     assert report["components"][3]["state"] == "unavailable"
     assert report["model"]["state"] == "incompatible"
     assert report["model"]["prediction"] is None
+    assert report["model"]["application_allowed"] is False
+    assert report["model"]["validation_status"] == "unvalidated"
+    assert any(component["name"] == "optional_model" and component["state"] == "incompatible"
+               for component in report["components"])
     assert report["evidence"][0]["verification"] == "historical_observation"
     assert report["score_interpretation"] == "existing_rule_score_is_not_a_calibrated_probability"
     with pytest.raises(ValueError):
