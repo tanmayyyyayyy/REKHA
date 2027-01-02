@@ -733,7 +733,12 @@ function YesNoRow({ label, value, onChange, yesLabel, noLabel, showError, errorT
 
 export function ProductHome() {
   const location = useLocation();
-  const [lang, setLang] = useState("en");
+  const [lang, setLang] = useState(() => localStorage.getItem("rekha_language") === "hi" ? "hi" : "en");
+  useEffect(() => {
+    const onLanguage = (event) => setLang(event.detail === "hi" ? "hi" : "en");
+    window.addEventListener("rekha:language", onLanguage);
+    return () => window.removeEventListener("rekha:language", onLanguage);
+  }, []);
   const [upiInput, setUpiInput] = useState(() => String(location.state?.scannerPayee || ""));
   const [amount, setAmount] = useState(() => String(location.state?.scannerAmount || ""));
   const [note, setNote] = useState("");

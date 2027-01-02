@@ -5,6 +5,8 @@ import SidebarLayout from "../components/SidebarLayout";
 import { compareInvoiceDetails, validateScannerFile } from "../scam-scanner/validate.js";
 import "./ScamScanner.css";
 
+// Direct backend URLs include /api here. The local Vite proxy adds /api for
+// its own prefix, matching the route paths used by Financial Insights.
 const API = import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : "/local-rekha-api";
 const ENABLED = import.meta.env.VITE_REKHA_V2_ENABLED === "true" && import.meta.env.VITE_REKHA_V2_MULTIMODAL_SCANNER === "true";
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
@@ -149,7 +151,12 @@ function EntityList({ title, values }) {
 }
 
 export default function ScamScanner() {
-  const [lang, setLang] = useState("en");
+  const [lang, setLang] = useState(() => localStorage.getItem("rekha_language") === "hi" ? "hi" : "en");
+  useEffect(() => {
+    const onLanguage = (event) => setLang(event.detail === "hi" ? "hi" : "en");
+    window.addEventListener("rekha:language", onLanguage);
+    return () => window.removeEventListener("rekha:language", onLanguage);
+  }, []);
   const c = COPY[lang];
   const [mode, setMode] = useState("message");
   const [input, setInput] = useState("");
@@ -174,7 +181,7 @@ export default function ScamScanner() {
 
   async function refreshEvidence(currentToken = token) {
     if (!currentToken || !ENABLED) { setHistory([]); return; }
-    try { setHistory(await api("/api/scam-evidence", { token: currentToken })); }
+    try { setHistory(await api("/scam-evidence", { token: currentToken })); }
     catch (problem) {
       if (/401/.test(problem.message)) { localStorage.removeItem("rekha_token"); setToken(""); }
       else setError(problem.message);
@@ -217,7 +224,7 @@ export default function ScamScanner() {
     if (content.length > MAX_TEXT) { setError("Content exceeds 24,000 characters."); return; }
     setBusy(true); setError(""); setNotice(""); setSaved(null);
     try {
-      const data = await api("/api/scam-scan", { method: "POST", body: { input_type: mode, content,
+      const data = await api("/scam-scan", { method: "POST", body: { input_type: mode, content,
         extraction: mode === "url" ? "url_input" : extraction } });
       setResult(data); setInput(data.extracted_content); setConsent(false);
     } catch (problem) { setError(problem.message); }
@@ -227,7 +234,7 @@ export default function ScamScanner() {
   async function login(event) {
     event.preventDefault(); setError(""); setBusy(true);
     try {
-      const data = await api("/api/auth/login", { method: "POST", body: { username, password } });
+      const data = await api("/auth/login", { method: "POST", body: { username, password } });
       if (!data.access_token || !["payer", "admin"].includes(data.role)) throw new Error("Sign in with a local payer account.");
       localStorage.setItem("rekha_token", data.access_token); setToken(data.access_token); setPassword("");
     } catch (problem) { setError(problem.message); }
@@ -238,7 +245,7 @@ export default function ScamScanner() {
     if (!result || !result.observations.length || !consent || !token) return;
     setBusy(true); setError("");
     try {
-      const savedRecord = await api("/api/scam-evidence", { method: "POST", token, body: {
+      const savedRecord = await api("/scam-evidence", { method: "POST", token, body: {
         scan_id: crypto.randomUUID(), input_type: mode,
         indicator_codes: result.observations.map(item => item.code), consent: true,
       } });
@@ -249,7 +256,7 @@ export default function ScamScanner() {
 
   async function removeEvidence(id) {
     setBusy(true); setError("");
-    try { await api(`/api/scam-evidence/${encodeURIComponent(id)}`, { method: "DELETE", token }); await refreshEvidence(); }
+    try { await api(`/scam-evidence/${encodeURIComponent(id)}`, { method: "DELETE", token }); await refreshEvidence(); }
     catch (problem) { setError(problem.message); }
     finally { setBusy(false); }
   }

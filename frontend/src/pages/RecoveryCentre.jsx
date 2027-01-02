@@ -28,7 +28,7 @@ const localDateTimeValue = value => {
 };
 
 export default function RecoveryCentre() {
-  const [lang, setLang] = useState("en");
+  const [lang, setLang] = useState(() => localStorage.getItem("rekha_language") === "hi" ? "hi" : "en");
   const [token, setToken] = useState(() => localStorage.getItem("rekha_token") || "");
   const [uid, setUid] = useState("");
   const [username, setUsername] = useState("");
@@ -58,6 +58,12 @@ export default function RecoveryCentre() {
   const current = incidents.find(item => item.incident_id === selectedId) || null;
   const title = lang === "hi" ? "आपातकालीन सहायता और घटना केंद्र" : "Emergency recovery centre";
   const visibleReport = useMemo(() => current ? reportLines(current, { revealIdentifiers }).join("\n") : "", [current, revealIdentifiers]);
+
+  useEffect(() => {
+    const onLanguage = (event) => setLang(event.detail === "hi" ? "hi" : "en");
+    window.addEventListener("rekha:language", onLanguage);
+    return () => window.removeEventListener("rekha:language", onLanguage);
+  }, []);
 
   useEffect(() => {
     if (!token) { setUid(""); return; }

@@ -129,8 +129,14 @@ export default function LakshmanBank() {
   const [review, setReview] = useState(null);
   const [verified, setVerified] = useState(false);
   const [liquidateConfirm, setLiquidateConfirm] = useState(false);
-  const [language, setLanguage] = useState("en");
+  const [language, setLanguage] = useState(() => localStorage.getItem("rekha_language") === "hi" ? "hi" : "en");
   const copy = assessmentCopy[language];
+
+  useEffect(() => {
+    const onLanguage = (event) => setLanguage(event.detail === "hi" ? "hi" : "en");
+    window.addEventListener("rekha:language", onLanguage);
+    return () => window.removeEventListener("rekha:language", onLanguage);
+  }, []);
 
   useEffect(() => {
     if (!session) return;
@@ -212,7 +218,7 @@ export default function LakshmanBank() {
     <div className="lk-bank">
       <header className="lk-header">
         <div className="lk-brand"><Building2 size={25} /><span>Lakshman Bank<small>Personal netbanking</small></span></div>
-        <div className="lk-header-actions"><span className="lk-tag">Simulation</span>
+        <div className="lk-header-actions"><Link className="lk-rekha-mark" to="/" aria-label="REKHA home"><img src="/rekha-logo-ui.png" alt="REKHA" /></Link><span className="lk-tag">Simulation</span>
           <button type="button" className="lk-secondary" aria-pressed={language === "hi"}
             onClick={() => setLanguage(value => value === "en" ? "hi" : "en")}>{language === "en" ? "हिन्दी" : "English"}</button>
           <Link to="/demo">REKHA Demo Centre</Link></div>

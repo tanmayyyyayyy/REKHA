@@ -1,6 +1,21 @@
 @import "tailwindcss";
 
 :root {
+  --rekha-ink: #0B1220;
+  --rekha-navy: #162235;
+  --rekha-teal: #0D9488;
+  --rekha-blue: #2563EB;
+  --rekha-warning: #F59E0B;
+  --rekha-critical: #DC2626;
+  --rekha-neutral: #F8FAFC;
+  --rekha-radius-card: 14px;
+  --rekha-radius-control: 10px;
+  --rekha-space-1: 4px;
+  --rekha-space-2: 8px;
+  --rekha-space-3: 12px;
+  --rekha-space-4: 16px;
+  --rekha-space-6: 24px;
+  --rekha-space-8: 32px;
   --rekha-bg: #F8FAFC;
   --rekha-surface: #FFFFFF;
   --rekha-navy: #0F172A;
@@ -11,6 +26,51 @@
   --rekha-green: #15803D;
   --rekha-slate: #475569;
 }
+
+/* Shared application shell tokens also support the legacy functional pages. */
+.cd-tool {
+  width: 37px;
+  height: 37px;
+  border-radius: 10px;
+  border: 1px solid #dbe3eb;
+  background: #fff;
+  color: #172438;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+.cd-tool:hover { background: #f1f5f9; }
+.rekha-app-shell[data-theme="dark"] { background: #0b1220; color: #eef4fa; color-scheme: dark; }
+.rekha-app-shell[data-theme="dark"] > aside,
+.rekha-app-shell[data-theme="dark"] > div > header,
+.rekha-app-shell[data-theme="dark"] > div > main,
+.rekha-app-shell[data-theme="dark"] > nav { background-color: #121d2e !important; color: #eef4fa !important; border-color: #26364b !important; }
+.rekha-app-shell[data-theme="dark"] > div:first-of-type { background-color: #121d2e !important; color: #eef4fa !important; border-color: #26364b !important; }
+.rekha-app-shell[data-theme="dark"] main .bg-white,
+.rekha-app-shell[data-theme="dark"] main .bg-white\/70 { background-color: #162235 !important; color: #eef4fa !important; }
+.rekha-app-shell[data-theme="dark"] main .bg-slate-50 { background-color: #19283b !important; }
+.rekha-app-shell[data-theme="dark"] main .text-slate-900,
+.rekha-app-shell[data-theme="dark"] main .text-slate-800,
+.rekha-app-shell[data-theme="dark"] main .text-slate-700,
+.rekha-app-shell[data-theme="dark"] main .text-amber-950 { color: #eef4fa !important; }
+.rekha-app-shell[data-theme="dark"] main .text-slate-600,
+.rekha-app-shell[data-theme="dark"] main .text-slate-500,
+.rekha-app-shell[data-theme="dark"] main .text-slate-400 { color: #a4b2c4 !important; }
+.rekha-app-shell[data-theme="dark"] main .border-slate-200,
+.rekha-app-shell[data-theme="dark"] main .border-slate-300 { border-color: #34445a !important; }
+.rekha-app-shell[data-theme="dark"] main .bg-amber-50 { background-color: #352c1a !important; }
+.rekha-app-shell[data-theme="dark"] main .border-amber-200 { border-color: #665125 !important; }
+.rekha-app-shell[data-theme="dark"] aside * { color: #cbd5e1; }
+.rekha-app-shell[data-theme="dark"] aside nav a[aria-current="page"] { color: #fff !important; }
+.rekha-app-shell[data-theme="dark"] aside button.bg-\[\#B91C1C\] { color: #fff !important; }
+.rekha-app-shell[data-theme="dark"] aside button.border-\[\#B91C1C\]\/30 { color: #fecaca !important; background-color: #30202a !important; }
+.rekha-app-shell[data-theme="dark"] .cd-tool { background: #172438; color: #eef4fa; border-color: #34445a; }
+.rekha-app-shell[data-theme="dark"] input,
+.rekha-app-shell[data-theme="dark"] textarea,
+.rekha-app-shell[data-theme="dark"] select { color-scheme: dark; }
+.rekha-app-shell[data-theme="dark"] main > * { color: inherit; }
 
 body {
   background-color: var(--rekha-bg);

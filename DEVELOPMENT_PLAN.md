@@ -329,3 +329,28 @@ Verification on this branch: backend 104 passed, frontend 26 passed, ML
 workspace 7 passed, production build passed. This work is local and is not
 pushed; Phase 7 has not started. The unrelated existing
 `frontend/src/pages/StatementImport.jsx` edit remains separate.
+
+## Phase 7 — customer experience and dashboard (implemented locally)
+
+Kept the previous animated landing page and its REKHA logo at `/`, adding a
+link to the responsive customer overview at `/home`. The overview uses the
+same logo asset and calculates statement aggregates locally after vault unlock.
+Added a monthly credit/debit chart, clearly separate fictional-demo link and a
+Settings and privacy route. Shared navigation exposes Financial Insights,
+payment review, scanner, recovery and settings; English/Hindi and light/dark
+preferences persist locally. Heavy routes and the dashboard chart are lazy
+loaded. Pre-existing statement mapping work was retained; the statement page
+also received the shared logo in its header.
+
+Validation completed locally: 104 backend tests, 29 frontend tests, 7 ML
+workspace checks, and production build passed. The initial app chunk is
+188.28 kB minified / 62.22 kB gzip; the 435.11 kB chart chunk is lazy loaded.
+Screens were visually reviewed at 360, 390, 768, 1024 and 1440 CSS pixels.
+The landing, dashboard, statement, payment, scanner, recovery, settings, demo,
+Guardian, intelligence, investigation, checkout and Lakshman Bank routes were
+opened. Known gaps remain: several legacy form strings are English-only,
+custom legacy page cards may retain light surfaces under dark theme, the
+browser session did not provide screenshot-to-file export, and CPU, heap and
+actual network-load latency were not instrumented. See
+`docs/phase-7-customer-experience.md` for details and the manual walkthrough.
+Phase 7 is on a separate local branch and has not been pushed or merged.

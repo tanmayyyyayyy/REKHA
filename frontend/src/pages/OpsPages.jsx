@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import RekhaLine from "../components/RekhaLine";
+import SidebarLayout from "../components/SidebarLayout";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -109,7 +110,12 @@ export function SignInPage() {
 }
 
 export function GuardianPage() {
-  const [lang, setLang] = useState("en");
+  const [lang, setLang] = useState(() => localStorage.getItem("rekha_language") === "hi" ? "hi" : "en");
+  useEffect(() => {
+    const onLanguage = (event) => setLang(event.detail === "hi" ? "hi" : "en");
+    window.addEventListener("rekha:language", onLanguage);
+    return () => window.removeEventListener("rekha:language", onLanguage);
+  }, []);
   const [status, setStatus] = useState("");
   const t = {
     en: {
@@ -138,7 +144,8 @@ export function GuardianPage() {
   };
 
   return (
-    <div className="p-6 md:p-8 max-w-2xl space-y-5">
+    <SidebarLayout title={t.title} subtitle={lang === "hi" ? "सुरक्षित सलाह, भुगतान जारी करने का नियंत्रण नहीं" : "Advisory input only; it does not release a payment"} lang={lang}>
+    <div className="p-2 md:p-4 max-w-2xl space-y-5">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">{t.title}</h1>
         <button
@@ -162,6 +169,7 @@ export function GuardianPage() {
         {status && <div className="text-sm text-[#1B7A4E]">{status}</div>}
       </div>
     </div>
+    </SidebarLayout>
   );
 }
 

@@ -14,8 +14,10 @@ import {
   ScanSearch,
   X,
   Menu,
+  Moon,
+  Sun,
+  Settings,
 } from "lucide-react";
-import RekhaLogo from "./RekhaLogo";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -23,6 +25,8 @@ const SIDEBAR_COPY = {
   en: {
     tagline: "Lakshman Rekha for your money",
     overview: "Overview",
+    financial: "Financial Insights",
+    settings: "Settings and privacy",
     check: "Payment Check",
     scanner: "Scam Scanner",
     recovery: "Recovery Centre",
@@ -40,6 +44,8 @@ const SIDEBAR_COPY = {
   hi: {
     tagline: "आपके पैसों के लिए लक्ष्मण रेखा",
     overview: "मुख्य पृष्ठ",
+    financial: "वित्तीय जानकारी",
+    settings: "सेटिंग्स और गोपनीयता",
     check: "पेमेंट जांच",
     scanner: "स्कैम स्कैनर",
     recovery: "सहायता और रिकवरी",
@@ -149,15 +155,19 @@ const SIDEBAR_COPY = {
 const NAV = [
   { to: "/", key: "overview", icon: ShieldCheck },
   { to: "/check", key: "check", icon: ShieldCheck },
+  { to: "/statements", key: "financial", icon: Activity },
   { to: "/scanner", key: "scanner", icon: ScanSearch },
   { to: "/recovery", key: "recovery", icon: AlertOctagon },
+  { to: "/settings", key: "settings", icon: Settings },
   { to: "/demo", key: "demo", icon: PlayCircle },
   { to: "/intelligence", key: "intel", icon: BrainCircuit },
   { to: "/cases", key: "cases", icon: FolderSearch },
   { to: "/checkout", key: "checkout", icon: ShieldCheck },
 ];
 
-export default function SidebarLayout({ title, subtitle, lang = "en", children }) {
+export default function SidebarLayout({ title, subtitle, lang: initialLang = "en", children }) {
+  const [lang, setLang] = useState(() => localStorage.getItem("rekha_language") || initialLang);
+  const [theme, setTheme] = useState(() => localStorage.getItem("rekha_theme") || "light");
   const s = SIDEBAR_COPY[lang] || SIDEBAR_COPY.en;
   const [collapsed, setCollapsed] = useState(false);
   const [sosOpen, setSosOpen] = useState(false);
@@ -171,13 +181,24 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
   const [healthy, setHealthy] = useState(null);
 
   useEffect(() => {
+    const onLanguage = (event) => setLang(event.detail === "hi" ? "hi" : "en");
+    window.addEventListener("rekha:language", onLanguage);
+    return () => window.removeEventListener("rekha:language", onLanguage);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("rekha_theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
     fetch(`${API}/api/health`)
       .then((r) => setHealthy(r.ok))
       .catch(() => setHealthy(false));
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col md:flex-row">
+    <div data-theme={theme} className="rekha-app-shell min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col md:flex-row">
       {/* Mobile Header */}
       <div className="md:hidden bg-white border-b border-[#151A2D]/10 px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -185,6 +206,23 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
           <span className="font-bold text-base text-[#0F172A]">REKHA</span>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const next = lang === "hi" ? "en" : "hi";
+              setLang(next);
+              localStorage.setItem("rekha_language", next);
+              window.dispatchEvent(new CustomEvent("rekha:language", { detail: next }));
+            }}
+            className="cd-tool"
+            aria-label={lang === "hi" ? "Switch to English" : "हिन्दी में बदलें"}
+          >{lang === "hi" ? "EN" : "हि"}</button>
+          <button
+            type="button"
+            onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}
+            className="cd-tool"
+            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+          >{theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}</button>
           <button
             type="button"
             onClick={() => setSosOpen(true)}
@@ -496,9 +534,13 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
             <h1 className="text-xl md:text-2xl font-bold tracking-tight">{title}</h1>
             {subtitle && <p className="text-xs md:text-sm text-[#475569]">{subtitle}</p>}
           </div>
+          <div className="flex items-center gap-2">
+          <button type="button" className="cd-tool" onClick={() => { const next = lang === "hi" ? "en" : "hi"; setLang(next); localStorage.setItem("rekha_language", next); window.dispatchEvent(new CustomEvent("rekha:language", { detail: next })); }} aria-label={lang === "hi" ? "Switch to English" : "हिन्दी में बदलें"}>{lang === "hi" ? "EN" : "हि"}</button>
+          <button type="button" className="cd-tool" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}>{theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}</button>
           <div className="flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-full bg-[#F8FAFC] border border-[#0F172A]/10">
             <Activity className={`w-3.5 h-3.5 ${healthy ? "text-[#15803D]" : "text-[#B91C1C]"}`} />
             <span>{healthy === null ? s.apiChecking : healthy ? s.apiOk : s.apiOffline}</span>
+          </div>
           </div>
         </header>
 
@@ -507,7 +549,7 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
 
       {/* Mobile Bottom Navigation */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-[#151A2D]/15 flex justify-around py-2 px-1 z-40">
-        {NAV.map(({ to, key, icon: Icon }) => (
+        {NAV.slice(0, 5).map(({ to, key, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
@@ -519,7 +561,7 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
             }
           >
             <Icon className="w-4 h-4" />
-            <span>{s[key].split(" ")[0]}</span>
+            <span>{(s[key] || SIDEBAR_COPY.en[key]).split(" ")[0]}</span>
           </NavLink>
         ))}
       </nav>

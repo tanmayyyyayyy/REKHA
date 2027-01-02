@@ -50,6 +50,7 @@ export default function PublicHome() {
         </div>
       </div>
       <nav style={{ display: "flex", flexWrap: "wrap", gap: "18px", alignItems: "center", fontSize: "13px", fontWeight: 600 }}>
+        <Link to="/home" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "मेरा डैशबोर्ड" : "My Dashboard"}</Link>
         {import.meta.env.VITE_REKHA_V2_ENABLED === "true" && import.meta.env.VITE_REKHA_V2_STATEMENT_IMPORT === "true" &&
           <Link to="/statements" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "मेरी वित्तीय प्रोफ़ाइल" : "My Financial Profile"}</Link>}
         <Link to="/check" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "पेमेंट जांच" : "Payment Check"}</Link>
