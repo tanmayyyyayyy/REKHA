@@ -226,3 +226,33 @@ The database remains plaintext SQLite/PostgreSQL at rest. Financial profile/anal
 | CPU / memory | 3.2969 process CPU seconds for the run; RSS start 101,277,696 bytes / end 112,766,976 bytes; Python traced peak 4,888,061 bytes. |
 
 Command: `python scripts/phase4_assessment_benchmark.py` from `backend`. It creates a temporary SQLite database and uses fictional requests. RSS is sampled only before/after and Python tracing excludes native allocations. Model inference was requested for compatibility-gate coverage but no model artifact was loaded and no prediction was generated. These results are local in-process measurements, not hosted or production performance.
+## Phase 4B — offline research only (completed locally; not pushed)
+
+Created a separate private Kaggle CPU script kernel attached only to the
+author-described synthetic CC0 UPI Transactions 2024 dataset. Kaggle account
+identity was confirmed as `dhruvbhargava09`; the kernel completed and outputs
+were downloaded to an ignored path. No customer statements, profiles,
+databases, credentials, or private repository were uploaded.
+
+The dataset contained 250,000 rows and a generated fraud label prevalence of
+0.192%. Only amount and transaction type were used; unweighted and balanced
+logistic baselines, XGBoost and LightGBM had held-out PR-AUC 0.00197–0.00252 near
+the test prevalence of 0.00179 and fixed-threshold false-positive rates of
+29.6–40.8%. The dataset does not independently validate fraud labels, so no
+candidate was selected or enabled for payment inference. PaySim and other
+domain-specific artifacts remain separate/incompatible.
+
+Local artifact integrity and CPU smoke checks succeeded: 28 checksum entries
+verified, XGBoost and LightGBM native models loaded on Python 3.14.2, and
+fictional input predictions were deterministic. Performance and limitation
+details are recorded in `docs/phase-4b-ml-development.md`. Phase 4B made no
+changes to payment logic and did not start Phase 4C.
+
+## Phase 4B follow-up / model development handoff
+
+Before model integration, obtain representative, adjudicated, authorized UPI
+fraud labels and their documented provenance; define pre-confirmation feature
+parity (especially mapping the dataset transaction type to REKHA's PAY/QR and
+other types); use a temporally/group-isolated evaluation split; and require a
+held-out evaluation showing acceptable precision-recall and customer-impact
+tradeoffs. Do not ship the current synthetic benchmark artifacts.

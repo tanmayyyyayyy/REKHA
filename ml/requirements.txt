@@ -1,0 +1,10 @@
+# Isolated research environment only. Pin the resolved Kaggle runtime using
+# the generated dependency_versions.txt alongside each run's metadata.
+numpy>=2.1,<3
+pandas>=2.2,<3
+scikit-learn>=1.6,<2
+xgboost>=3.4,<4
+lightgbm>=4.6,<5
+matplotlib>=3.9,<4
+seaborn>=0.13,<1
+psutil>=6,<8

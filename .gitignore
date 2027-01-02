@@ -7,6 +7,34 @@ dist/
 .env
 REKHA_submission.zip
 
+# Kaggle authentication and ML research outputs (source/config remains tracked).
+kaggle.json
+.kaggle/
+**/kaggle.json
+ml/datasets/**
+!ml/datasets/README.md
+ml/artifacts/**
+ml/reports/generated/**
+ml/kaggle/**/output/**
+ml/kaggle/**/.ipynb_checkpoints/
+*.joblib
+*.pkl
+*.pickle
+*.model
+*.ubj
+*.bst
+*.lightgbm
+*.onnx
+*.parquet
+*.feather
+*.arrow
+*.zip
+*.7z
+*.rar
+*.log
+*.secret
+*.token
+
 
 # Private input and generated output. Keep real files outside the repo.
 .venv/

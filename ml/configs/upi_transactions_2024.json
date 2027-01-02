@@ -1,0 +1,13 @@
+{
+  "dataset_ref": "skullagos5246/upi-transactions-2024-dataset",
+  "dataset_version_date_observed": "2025-06-14",
+  "license_observed": "CC0-1.0",
+  "domain": "author-described synthetic UPI transactions",
+  "target_candidates": ["fraud_flag", "Fraud Flag", "is_fraud"],
+  "input_feature_candidates": ["amount (INR)", "transaction type"],
+  "excluded_fields": "All fields other than amount and transaction type; see the compatibility report.",
+  "split": {"method": "chronological grouped 70/15/15 when timestamps parse", "seed": 42107},
+  "models": ["unweighted logistic regression baseline", "balanced logistic regression", "XGBoost CPU", "LightGBM CPU"],
+  "threshold": 0.5,
+  "application_inference_enabled": false
+}

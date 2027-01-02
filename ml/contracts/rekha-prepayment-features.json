@@ -1,0 +1,66 @@
+{
+  "schema_version": "rekha-prepayment-feature-contract-v1",
+  "transaction_domain": "Lakshman Bank simulated UPI-like transfer review",
+  "assessment_time": "before simulated payment confirmation",
+  "privacy": "No raw statement rows, recipient identifiers, messages, or customer records are included in the model input contract.",
+  "features": [
+    {
+      "name": "amount_minor",
+      "type": "integer",
+      "unit": "INR paise",
+      "source": "Lakshman POST /api/lakshman/transfers request",
+      "available_at": "review request, before confirmation",
+      "missing_handling": "reject non-positive or malformed values; never impute",
+      "training_compatibility": "Can map from an INR amount only after unit parity is explicit; candidate UPI dataset amount is INR rupees."
+    },
+    {
+      "name": "transaction_type",
+      "type": "categorical string",
+      "unit": "REKHA payment type (currently PAY in Lakshman assessment)",
+      "source": "Lakshman assessment request / existing payment rules",
+      "available_at": "review request, before confirmation",
+      "missing_handling": "unknown category is unavailable; no fabricated mapping",
+      "training_compatibility": "Candidate UPI labels P2P/P2M/Bill Payment/Recharge may not map exactly to REKHA PAY; mapping must be reviewed."
+    },
+    {
+      "name": "recipient_history_summary",
+      "type": "owner-scoped aggregate",
+      "unit": "count, sum in INR paise, last observed date",
+      "source": "authenticated personal profile recipient-match endpoint",
+      "available_at": "review request when profile feature enabled and exact name match is available",
+      "missing_handling": "unknown or not observed; not fraud evidence",
+      "training_compatibility": "Not represented by a trustworthy recipient history field in the candidate UPI dataset. Excluded from training."
+    },
+    {
+      "name": "personal_financial_profile_summary",
+      "type": "owner-scoped aggregate summary",
+      "unit": "INR paise, frequencies, coverage and dates",
+      "source": "authenticated Phase 3 profile context",
+      "available_at": "review request when enabled, available and fresh",
+      "missing_handling": "report unavailable, stale or insufficient; do not impute",
+      "training_compatibility": "No matching pre-label historical profile features in the selected dataset; excluded from training."
+    },
+    {
+      "name": "submitted_scam_or_context_evidence",
+      "type": "typed observations with source and time metadata",
+      "unit": "codes and provenance; free text excluded from model contract",
+      "source": "existing Layer 1/Layer 2 and current check inputs",
+      "available_at": "when submitted before review",
+      "missing_handling": "absence means unavailable, not safe",
+      "training_compatibility": "No matching independently labelled evidence in candidate dataset; excluded from training."
+    }
+  ],
+  "explicitly_unavailable_or_excluded": [
+    "source/destination account balances",
+    "destination ownership verification",
+    "device fingerprint or mismatch",
+    "location or geography",
+    "demographics",
+    "bank authorization outcome",
+    "post-payment status or settlement outcome",
+    "recipient identifiers from public dataset",
+    "unverified timestamp or time-of-day",
+    "recipient history synthesized from unrelated dataset rows"
+  ],
+  "deployment_status": "No current candidate model is compatible or enabled."
+}
