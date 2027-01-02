@@ -3,6 +3,18 @@ import FraudNetworkGraph from "./FraudNetworkGraph";
 
 const API = import.meta.env.VITE_API_URL || "";
 
+function authFetch(url, options = {}) {
+  const token = typeof window !== "undefined" ? window.localStorage.getItem("rekha_token") : "";
+  const headers = { ...(options.headers || {}) };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return fetch(url, { ...options, headers }).then(async (res) => {
+    if (res.status === 401) throw new Error("Sign in required (401). Please authenticate to access intelligence APIs.");
+    if (res.status === 403) throw new Error("Insufficient permissions (403) for this intelligence resource.");
+    if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    return res.json();
+  });
+}
+
 const BADGE = {
   CRITICAL: "bg-red-100 text-red-800 border-red-200",
   HIGH: "bg-amber-100 text-amber-800 border-amber-200",
@@ -53,8 +65,7 @@ export default function MlIntelligencePanel() {
   const [selectedInv, setSelectedInv] = useState(null);
 
   const fetchRings = (minAcct = minAccounts) => {
-    fetch(`${API}/api/v1/graph/rings?min_accounts=${minAcct}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Rings ${r.status}`))))
+    authFetch(`${API}/api/v1/graph/rings?min_accounts=${minAcct}`)
       .then((d) => {
         setRings(d);
         setRingsError("");
@@ -66,8 +77,7 @@ export default function MlIntelligencePanel() {
     const params = new URLSearchParams({ limit: "20" });
     if (q.trim()) params.set("q", q.trim());
     if (risk) params.set("risk_level", risk);
-    fetch(`${API}/api/v1/intelligence/history?${params.toString()}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`History ${r.status}`))))
+    authFetch(`${API}/api/v1/intelligence/history?${params.toString()}`)
       .then((d) => {
         setHistory(Array.isArray(d?.items) ? d.items : []);
         setHistoryError("");
@@ -76,8 +86,7 @@ export default function MlIntelligencePanel() {
   };
 
   const fetchMonitoring = () => {
-    fetch(`${API}/api/v1/ml/monitoring`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Monitoring ${r.status}`))))
+    authFetch(`${API}/api/v1/ml/monitoring`)
       .then((d) => {
         setMonitoring(d);
         setMonError("");
@@ -87,8 +96,8 @@ export default function MlIntelligencePanel() {
 
   useEffect(() => {
     Promise.all([
-      fetch(`${API}/api/v1/ml/model/status`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Status ${r.status}`)))),
-      fetch(`${API}/api/v1/ml/model/metrics`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Metrics ${r.status}`)))),
+      authFetch(`${API}/api/v1/ml/model/status`),
+      authFetch(`${API}/api/v1/ml/model/metrics`),
     ])
       .then(([s, m]) => {
         setStatus(s);
@@ -107,13 +116,11 @@ export default function MlIntelligencePanel() {
     setInvLoading(true);
     setInvError("");
     try {
-      const res = await fetch(`${API}/api/v1/intelligence/investigate`, {
+      const data = await authFetch(`${API}/api/v1/intelligence/investigate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...txForm, payee_upi_id: payeeUpi }),
       });
-      if (!res.ok) throw new Error(`Investigate failed (${res.status})`);
-      const data = await res.json();
       setInvestigation(data);
       setPred(data.ml_prediction || null);
       setUnified(data.unified_assessment || null);
@@ -132,13 +139,13 @@ export default function MlIntelligencePanel() {
     setPredLoading(true);
     setPredError("");
     try {
-      const res = await fetch(`${API}/api/v1/ml/predict`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(txForm),
-      });
-      if (!res.ok) throw new Error(`Predict failed (${res.status})`);
-      setPred(await res.json());
+      setPred(
+        await authFetch(`${API}/api/v1/ml/predict`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(txForm),
+        })
+      );
     } catch (err) {
       setPredError(err.message || "Prediction request failed.");
       setPred(null);
@@ -151,17 +158,17 @@ export default function MlIntelligencePanel() {
     setUnifiedLoading(true);
     setUnifiedError("");
     try {
-      const res = await fetch(`${API}/api/v1/intelligence/assess`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          transaction_id: txForm.transaction_id,
-          ml_fraud_probability: pred?.fraud_probability ?? null,
-          graph_risk: "UNKNOWN",
-        }),
-      });
-      if (!res.ok) throw new Error(`Unified assess failed (${res.status})`);
-      setUnified(await res.json());
+      setUnified(
+        await authFetch(`${API}/api/v1/intelligence/assess`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            transaction_id: txForm.transaction_id,
+            ml_fraud_probability: pred?.fraud_probability ?? null,
+            graph_risk: "UNKNOWN",
+          }),
+        })
+      );
     } catch (err) {
       setUnifiedError(err.message || "Unified intelligence request failed.");
       setUnified(null);

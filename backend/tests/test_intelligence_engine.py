@@ -55,25 +55,30 @@ def test_xgboost_live_predict_with_transaction_shap():
 
 
 def test_investigate_workflow_and_monitoring():
-    from ml_router import intelligence_investigate, ml_monitoring
+    from ml_router import InvestigateRequest, intelligence_investigate, ml_monitoring
+    from rekha_engine.auth import AuthUser
 
-    res = intelligence_investigate({
-        "transaction_id": "TXN_E2E_1",
-        "payee_upi_id": "unknown@upi",
-        "step": 400,
-        "type": "TRANSFER",
-        "amount": 150000,
-        "oldbalanceOrg": 150000,
-        "newbalanceOrig": 0,
-        "oldbalanceDest": 0,
-        "newbalanceDest": 0,
-    })
+    user = AuthUser(uid="admin_1", role="admin")
+    res = intelligence_investigate(
+        InvestigateRequest(
+            transaction_id="TXN_E2E_1",
+            payee_upi_id="unknown@upi",
+            step=400,
+            type="TRANSFER",
+            amount=150000,
+            oldbalanceOrg=150000,
+            newbalanceOrig=0,
+            oldbalanceDest=0,
+            newbalanceDest=0,
+        ),
+        user=user,
+    )
     assert "ml_prediction" in res
     assert "graph" in res
     assert "unified_assessment" in res
     assert res["unified_assessment"]["missing_signals_tolerated"] is True
 
-    mon = ml_monitoring()
+    mon = ml_monitoring(user=user)
     assert mon["prediction_count"] >= 1
     assert "risk_distribution" in mon
 
@@ -81,7 +86,9 @@ def test_investigate_workflow_and_monitoring():
 def test_fraud_ring_detection_and_history():
     from ml_pipeline.neo4j_adapter import FraudGraphAdapter
     from ml_router import graph_rings, intelligence_history
+    from rekha_engine.auth import AuthUser
 
+    user = AuthUser(uid="admin_1", role="admin")
     g = FraudGraphAdapter(uri="")
     g.record_transaction_relation("acct_1", "mule@upi", device_id="dev_x")
     g.record_transaction_relation("acct_2", "mule@upi", device_id="dev_x")
@@ -89,31 +96,92 @@ def test_fraud_ring_detection_and_history():
     rings = g.detect_fraud_rings(min_accounts=2)
     assert any(r["entity"] == "mule@upi" and r["account_count"] == 2 for r in rings["shared_payees"])
     assert any(r["entity"] == "dev_x" and r["account_count"] == 2 for r in rings["shared_devices"])
-    assert "shared_payees" in graph_rings()
-    assert "items" in intelligence_history()
+    assert "shared_payees" in graph_rings(min_accounts=2, user=user)
+    assert "items" in intelligence_history(limit=20, offset=0, q=None, user=user)
 
 
 def test_investigation_persistence_search_and_detail():
-    from ml_router import intelligence_history, intelligence_history_detail, intelligence_investigate
+    from ml_router import (
+        InvestigateRequest,
+        intelligence_history,
+        intelligence_history_detail,
+        intelligence_investigate,
+    )
+    from rekha_engine.auth import AuthUser
 
-    created = intelligence_investigate({
-        "transaction_id": "TXN_PERSIST_99",
-        "account_id": "acct_persist_1",
-        "payee_upi_id": "merchant@upi",
-        "step": 400,
-        "type": "TRANSFER",
-        "amount": 50000,
-        "oldbalanceOrg": 50000,
-        "newbalanceOrig": 0,
-        "oldbalanceDest": 0,
-        "newbalanceDest": 0,
-    })
+    user = AuthUser(uid="admin_1", role="admin")
+    created = intelligence_investigate(
+        InvestigateRequest(
+            transaction_id="TXN_PERSIST_99",
+            account_id="acct_persist_1",
+            payee_upi_id="merchant@upi",
+            step=400,
+            type="TRANSFER",
+            amount=50000,
+            oldbalanceOrg=50000,
+            newbalanceOrig=0,
+            oldbalanceDest=0,
+            newbalanceDest=0,
+        ),
+        user=user,
+    )
     inv_id = created["investigation_id"]
     assert inv_id.startswith("INV_")
-    detail = intelligence_history_detail(inv_id)
+    detail = intelligence_history_detail(inv_id, user=user)
     assert detail["transaction_id"] == "TXN_PERSIST_99"
-    listed = intelligence_history(q="TXN_PERSIST_99", limit=10)
+    listed = intelligence_history(q="TXN_PERSIST_99", limit=10, offset=0, user=user)
     assert any(item["investigation_id"] == inv_id for item in listed["items"])
+
+
+def test_ml_router_security_rbac_and_validation():
+    from fastapi.testclient import TestClient
+    from main import app
+    from rekha_engine.auth import create_sandbox_token
+
+    client = TestClient(app)
+
+    # Missing auth -> 401
+    assert client.get("/api/v1/ml/model/status").status_code == 401
+    assert client.get("/api/v1/intelligence/history").status_code == 401
+
+    # Invalid token -> 401
+    assert client.get("/api/v1/ml/model/status", headers={"Authorization": "Bearer bad"}).status_code == 401
+
+    # Insufficient role (payer cannot view monitoring or investigation history) -> 403
+    payer_hdr = {"Authorization": f"Bearer {create_sandbox_token('payer_sec', 'payer')}"}
+    assert client.get("/api/v1/ml/monitoring", headers=payer_hdr).status_code == 403
+    assert client.get("/api/v1/intelligence/history", headers=payer_hdr).status_code == 403
+
+    # Authorized payer can access model status; invalid payload -> 422
+    assert client.get("/api/v1/ml/model/status", headers=payer_hdr).status_code == 200
+    assert client.post("/api/v1/ml/predict", json={"amount": -50}, headers=payer_hdr).status_code == 422
+
+    # Authorized admin can access monitoring & history -> 200
+    admin_hdr = {"Authorization": f"Bearer {create_sandbox_token('admin_sec', 'admin')}"}
+    assert client.get("/api/v1/ml/monitoring", headers=admin_hdr).status_code == 200
+    assert client.get("/api/v1/intelligence/history", headers=admin_hdr).status_code == 200
+
+    # Investigation ownership: guardian cannot read another user's investigation -> 403
+    created = client.post(
+        "/api/v1/intelligence/investigate",
+        json={"transaction_id": "TXN_OWN_1", "amount": 1000},
+        headers=payer_hdr,
+    )
+    assert created.status_code == 200
+    inv_id = created.json()["investigation_id"]
+    other_guardian_hdr = {"Authorization": f"Bearer {create_sandbox_token('other_g', 'guardian')}"}
+    assert client.get(f"/api/v1/intelligence/history/{inv_id}", headers=other_guardian_hdr).status_code == 403
+    assert client.get(f"/api/v1/intelligence/history/{inv_id}", headers=admin_hdr).status_code == 200
+
+
+def test_audio_binary_signature_rejects_spoofed_extension(tmp_path):
+    from ml_pipeline.call_and_deepfake import validate_audio_file
+
+    fake_wav = tmp_path / "spoofed.wav"
+    fake_wav.write_bytes(b"NOT_A_REAL_WAV_FILE")
+    res = validate_audio_file(str(fake_wav))
+    assert res["valid"] is False
+    assert "signature" in res["error"]
 
 
 def test_multihop_graph_traversal():

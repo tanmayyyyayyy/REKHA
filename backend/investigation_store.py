@@ -43,7 +43,8 @@ def _get_engine(db_url: str | None = None):
 
 _ENGINE = _get_engine()
 SessionLocal = sessionmaker(bind=_ENGINE, autoflush=False, autocommit=False, future=True)
-Base.metadata.create_all(bind=_ENGINE)
+if _ENGINE.dialect.name == "sqlite":
+    Base.metadata.create_all(bind=_ENGINE)
 
 
 def _serialize(row: InvestigationRecord) -> dict[str, Any]:

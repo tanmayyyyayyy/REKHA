@@ -32,6 +32,20 @@ def validate_audio_file(audio_path: str) -> dict[str, Any]:
     if size > MAX_AUDIO_BYTES:
         return {"valid": False, "error": "Audio file exceeds 25 MB limit."}
 
+    # Basic binary-signature validation to reject renamed non-audio files.
+    with open(p, "rb") as fh:
+        header = fh.read(16)
+    sig_ok = (
+        (ext == ".wav" and header[:4] == b"RIFF" and header[8:12] == b"WAVE")
+        or (ext == ".mp3" and (header[:3] == b"ID3" or (len(header) >= 2 and header[0] == 0xFF and (header[1] & 0xE0) == 0xE0)))
+        or (ext == ".m4a" and b"ftyp" in header[:12])
+        or (ext == ".ogg" and header[:4] == b"OggS")
+        or (ext == ".flac" and header[:4] == b"fLaC")
+        or (ext == ".webm" and header[:4] == b"\x1a\x45\xdf\xa3")
+    )
+    if not sig_ok:
+        return {"valid": False, "error": f"File content does not match {ext} audio signature."}
+
     meta: dict[str, Any] = {"valid": True, "extension": ext, "size_bytes": size}
     if ext == ".wav":
         try:
