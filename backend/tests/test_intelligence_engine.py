@@ -188,6 +188,23 @@ def test_audio_binary_signature_rejects_spoofed_extension(tmp_path):
     assert "signature" in res["error"]
 
 
+def test_prepare_wav_for_spoof_model(tmp_path):
+    import wave
+    from ml_pipeline.call_and_deepfake import prepare_wav_for_spoof_model
+
+    wav_path = tmp_path / "pcm16.wav"
+    with wave.open(str(wav_path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(16000)
+        wf.writeframes(b"\x00\x00" * 16000)
+    prep = prepare_wav_for_spoof_model(str(wav_path))
+    assert prep["ready"] is True
+    assert prep["needs_resample"] is False
+    assert prep["needs_mono_mix"] is False
+    assert prep["duration_seconds"] == 1.0
+
+
 def test_ml_router_rate_limiter_enforces_429():
     import pytest
     from fastapi import HTTPException
@@ -212,6 +229,48 @@ def test_persistent_monitoring_and_health():
     health = get_monitoring_health("in_memory_fallback")
     assert health["database"]["status"] == "ok"
     assert health["graph"]["status"] == "fallback_only"
+
+
+def test_audio_api_status_and_consent_enforcement(monkeypatch):
+    from fastapi.testclient import TestClient
+    from main import app
+    from rekha_engine.auth import create_sandbox_token
+
+    monkeypatch.delenv("REKHA_WHISPER_MODEL", raising=False)
+    client = TestClient(app)
+    assert client.get("/api/v1/audio/models/status").status_code == 401
+    hdr = {"Authorization": f"Bearer {create_sandbox_token('aud_u', 'payer')}"}
+    st = client.get("/api/v1/audio/models/status", headers=hdr)
+    assert st.status_code == 200 and st.json()["whisper"]["status"] == "unavailable"
+    assert client.post("/api/v1/audio/transcribe", json={"transcript": "hi", "consent_granted": False}, headers=hdr).status_code == 403
+    ok = client.post("/api/v1/audio/transcribe", json={"transcript": "Share OTP now", "consent_granted": True}, headers=hdr)
+    assert ok.status_code == 200 and "OTP_OR_PIN_REQUEST" in ok.json()["matched_intents"]
+
+    # Multipart audio upload tests
+    assert client.post("/api/v1/audio/upload").status_code == 401
+    no_consent = client.post(
+        "/api/v1/audio/upload",
+        files={"file": ("sample.wav", b"RIFF\x00\x00\x00\x00WAVEfmt ", "audio/wav")},
+        data={"consent_granted": "false"},
+        headers=hdr,
+    )
+    assert no_consent.status_code == 403
+    spoofed = client.post(
+        "/api/v1/audio/upload",
+        files={"file": ("fake.wav", b"NOT_REAL_AUDIO", "audio/wav")},
+        data={"consent_granted": "true"},
+        headers=hdr,
+    )
+    assert spoofed.status_code == 400
+    valid = client.post(
+        "/api/v1/audio/upload",
+        files={"file": ("ok.wav", b"RIFF\x00\x00\x00\x00WAVEfmt ", "audio/wav")},
+        data={"consent_granted": "true"},
+        headers=hdr,
+    )
+    assert valid.status_code == 200
+    assert valid.json()["transcription"]["status"] == "unavailable"
+    assert valid.json()["deepfake"]["status"] == "unavailable"
 
     from monitoring_store import get_monitoring_history
 
@@ -251,13 +310,15 @@ def test_calibration_and_drift_helpers():
     assert shifted["retraining_recommended"] is True
 
 
-def test_call_audio_validation_and_unavailable_models(tmp_path):
+def test_call_audio_validation_and_unavailable_models(tmp_path, monkeypatch):
     from ml_pipeline.call_and_deepfake import (
         analyze_call_audio,
         detect_deepfake_audio,
         transcribe_audio,
         validate_audio_file,
     )
+
+    monkeypatch.delenv("REKHA_WHISPER_MODEL", raising=False)
 
     assert validate_audio_file(str(tmp_path / "missing.wav"))["valid"] is False
     bad = tmp_path / "bad.txt"
