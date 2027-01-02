@@ -8,6 +8,7 @@ const InvestigationFlow = lazy(() => import("./pages/InvestigationFlow"));
 const MerchantCheckout = lazy(() => import("./pages/MerchantCheckout"));
 const LakshmanBank = lazy(() => import("./pages/LakshmanBank"));
 const PublicHome = lazy(() => import("./pages/PublicHome"));
+const CustomerDashboard = lazy(() => import("./pages/CustomerDashboard"));
 const StatementImport = lazy(() => import("./pages/StatementImport"));
 const ScamScanner = lazy(() => import("./pages/ScamScanner"));
 const RecoveryCentre = lazy(() => import("./pages/RecoveryCentre"));
@@ -23,7 +24,7 @@ export default function App() {
         <Route path="/recovery" element={<Suspense fallback={<p role="status">Opening recovery centre…</p>}><RecoveryCentre /></Suspense>} />
         <Route path="/settings" element={<Suspense fallback={<p role="status">Opening settings…</p>}><SettingsPage /></Suspense>} />
         <Route path="/check" element={<ProductHome />} />
-        <Route path="/home" element={<PublicHome />} />
+        <Route path="/home" element={<CustomerDashboard />} />
         <Route path="/guardian" element={<GuardianPage />} />
         <Route path="/demo" element={<DemoPage />} />
         <Route path="/intelligence" element={<IntelligenceLab />} />

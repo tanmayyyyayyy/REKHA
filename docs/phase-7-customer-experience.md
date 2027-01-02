@@ -2,9 +2,13 @@
 
 ## Scope and design
 
-Phase 7 replaces the animated marketing homepage with a customer overview and
-adds a settings and privacy route. It preserves the existing statement import,
-financial analytics, payment, scanner, activity and recovery routes. The main
+Phase 7 keeps the previous animated landing experience at `/` and adds a
+customer overview at `/home` plus a settings and privacy route. The landing page
+retains its previous `rekha-logo-ui.png` mark and design, with one added link to
+the new dashboard. The dashboard, statement page, shared shell and Lakshman
+simulation use the same REKHA logo asset; Lakshman Bank keeps its bank wordmark
+alongside the REKHA mark. Existing statement import, financial analytics,
+payment, scanner, activity and recovery routes remain available. The main
 visual language uses REKHA teal for primary actions, restrained blue for
 information, amber for notices, and red for urgent help. Spacing, card and
 control tokens are shared from `frontend/src/index.css`; the new dashboard has
@@ -55,13 +59,12 @@ The dashboard uses labeled form fields, named navigation landmarks, visible
 focus styles, an accessible chart description, descriptive quick-action links,
 and textual explanations for account data and limitations. The existing
 global reduced-motion rule is retained. Layouts were visually reviewed at
-360, 390, 768, 1024 and 1440 CSS pixels. The payment, scanner, recovery and
-settings routes were also opened and checked in the browser; the local scanner
-and payment review received an English/Hindi navigation-toggle check. Browser
-screenshots were captured and inspected during the review, but this computer
-use session did not expose a screenshot-to-file export. No before screenshot
-was captured before replacing the old homepage, so a before/after image pair
-is not included in the repository.
+360, 390, 768, 1024 and 1440 CSS pixels. The landing, dashboard, statement
+vault, payment, scanner, recovery, settings, demo, Guardian, intelligence,
+investigation, merchant checkout and Lakshman Bank routes were opened in the
+browser. Browser screenshots were captured and inspected during review, but
+this session did not expose a screenshot-to-file export, so no image files are
+included in the repository.
 
 Some older feature forms remain English-only or retain their own page styles.
 The inherited language setting updates modules with existing Hindi copy, but
@@ -77,8 +80,8 @@ Measured production build output (`npm run build`):
 
 | Asset | Minified size | Gzip size |
 | --- | ---: | ---: |
-| Initial app entry chunk | 188.14 kB | 62.16 kB |
-| Dashboard page chunk | 18.64 kB | 6.02 kB |
+| Initial app entry chunk | 188.28 kB | 62.22 kB |
+| Dashboard page chunk | 18.71 kB | 6.05 kB |
 | Lazy dashboard chart chunk | 435.11 kB | 126.03 kB |
 
 The previous route implementation produced an 828.44 kB initial chunk in the
@@ -111,7 +114,8 @@ totals and monthly cash flow.
 
 ## Files changed
 
-- `frontend/src/pages/PublicHome.jsx`
+- `frontend/src/pages/PublicHome.jsx` (restored prior landing; dashboard link)
+- `frontend/src/pages/CustomerDashboard.jsx`
 - `frontend/src/pages/CustomerDashboard.css`
 - `frontend/src/dashboard/summary.js`
 - `frontend/src/dashboard/summary.test.js`
@@ -121,17 +125,20 @@ totals and monthly cash flow.
 - `frontend/src/components/SidebarLayout.jsx`
 - `frontend/src/index.css`
 - `frontend/package.json`
+- Shared logo use in `StatementImport.jsx` / `.css` and `LakshmanBank.jsx` / `.css`.
 - Language preference integration in `ProductFlow.jsx`, `ScamScanner.jsx`,
   `RecoveryCentre.jsx`, `LakshmanBank.jsx` and `OpsPages.jsx`.
 - `DEVELOPMENT_PLAN.md`
 
-The pre-existing `frontend/src/pages/StatementImport.jsx` working-tree edit
-was left untouched and is not part of the Phase 7 commit.
+Pre-existing statement-mapping edits in `frontend/src/pages/StatementImport.jsx`
+were preserved; Phase 7 adds only the shared REKHA logo and overview link in
+that page header.
 
 ## Manual walkthrough
 
-1. Open `http://127.0.0.1:5174/`.
-2. Use the theme and language buttons in the header; open Settings and privacy
+1. Open `http://127.0.0.1:5174/` for the retained landing page. Select **My
+   Dashboard** or open `http://127.0.0.1:5174/home` for the new overview.
+2. Use the dashboard theme and language buttons; open Settings and privacy
    to review the saved language, feature states and known limitations.
 3. Unlock a vault using its local name and passphrase. The overview displays
    aggregate credits/debits and monthly activity from that vault only. Choose

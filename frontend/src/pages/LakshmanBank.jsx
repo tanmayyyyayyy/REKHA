@@ -218,7 +218,7 @@ export default function LakshmanBank() {
     <div className="lk-bank">
       <header className="lk-header">
         <div className="lk-brand"><Building2 size={25} /><span>Lakshman Bank<small>Personal netbanking</small></span></div>
-        <div className="lk-header-actions"><span className="lk-tag">Simulation</span>
+        <div className="lk-header-actions"><Link className="lk-rekha-mark" to="/" aria-label="REKHA home"><img src="/rekha-logo-ui.png" alt="REKHA" /></Link><span className="lk-tag">Simulation</span>
           <button type="button" className="lk-secondary" aria-pressed={language === "hi"}
             onClick={() => setLanguage(value => value === "en" ? "hi" : "en")}>{language === "en" ? "हिन्दी" : "English"}</button>
           <Link to="/demo">REKHA Demo Centre</Link></div>

@@ -18,7 +18,6 @@ import {
   Sun,
   Settings,
 } from "lucide-react";
-import RekhaLogo from "./RekhaLogo";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
