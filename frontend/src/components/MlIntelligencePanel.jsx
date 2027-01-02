@@ -4,17 +4,25 @@ import FraudNetworkGraph from "./FraudNetworkGraph";
 
 const API = import.meta.env.VITE_API_URL || "";
 
-function authFetch(url, options = {}) {
+function authFetch(url, options = {}, timeoutMs = 15000) {
   const token = typeof window !== "undefined" ? window.localStorage.getItem("rekha_token") : "";
   const headers = { ...(options.headers || {}) };
   if (token) headers.Authorization = `Bearer ${token}`;
-  return fetch(url, { ...options, headers }).then(async (res) => {
-    if (res.status === 401) throw new Error("Sign in required (401). Please authenticate to access intelligence APIs.");
-    if (res.status === 403) throw new Error("Insufficient permissions (403) for this intelligence resource.");
-    if (res.status === 429) throw new Error("Rate limit exceeded (429). Please wait before retrying.");
-    if (!res.ok) throw new Error(`Request failed (${res.status})`);
-    return res.json();
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { ...options, headers, signal: controller.signal })
+    .then(async (res) => {
+      if (res.status === 401) throw new Error("Sign in required (401). Please authenticate to access intelligence APIs.");
+      if (res.status === 403) throw new Error("Insufficient permissions (403) for this intelligence resource.");
+      if (res.status === 429) throw new Error("Rate limit exceeded (429). Please wait before retrying.");
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      return res.json();
+    })
+    .catch((err) => {
+      if (err?.name === "AbortError") throw new Error("Request timed out. The backend may be waking up — please retry.");
+      throw err;
+    })
+    .finally(() => clearTimeout(timer));
 }
 
 const BADGE = {
@@ -119,6 +127,11 @@ export default function MlIntelligencePanel() {
   };
 
   useEffect(() => {
+    const token = typeof window !== "undefined" ? window.localStorage.getItem("rekha_token") : "";
+    if (!token) {
+      setLoadError("Sign in required (401). Please authenticate to access intelligence APIs.");
+      return undefined;
+    }
     Promise.all([
       authFetch(`${API}/api/v1/ml/model/status`),
       authFetch(`${API}/api/v1/ml/model/metrics`),
@@ -132,7 +145,7 @@ export default function MlIntelligencePanel() {
     fetchMonitoring();
     fetchRings(2);
     fetchHistory();
-    const timer = setInterval(fetchMonitoring, 15000);
+    const timer = setInterval(() => fetchMonitoring(), 60000);
     return () => clearInterval(timer);
   }, []);
 
