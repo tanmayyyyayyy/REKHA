@@ -299,5 +299,33 @@ failed because its assumed `payment_checks` table was not created by `0001` or
 
 The detailed implementation, privacy boundary, feature flags, manual
 walkthrough, test results and measured local text-analysis latency are in
-`docs/phase-5-multimodal-scanner.md`. Phase 5 remains local and is not pushed;
-Phase 6 is not started.
+`docs/phase-5-multimodal-scanner.md`. Phase 5 is committed on
+`codex/rekha-2-phase-5-multimodal-scanner` and PR #14 is open against the Phase
+4C branch.
+
+## Phase 6 — emergency fraud recovery centre (implemented locally)
+
+Added `/recovery` with emergency-first 1930 calling/copy and the official
+National Cyber Crime Reporting Portal link. Customers can create and manage
+owner-scoped incident records in the existing AES-GCM encrypted browser vault,
+using customer-entered details, selected Lakshman demo statement items, or
+locally selected imported statement entries. Simulated transactions are
+labelled, amounts use integer paise, and unknown dates are not filled in.
+
+Incident timelines, a non-sequential recovery checklist, customer-entered bank
+and cybercrime references, consent-saved scanner evidence references, evidence
+removal, deletion, masked editable reports, local PDF export, and print are
+implemented. Private incident text is not added to the unencrypted backend
+database. The only new backend endpoint is authenticated `GET
+/api/auth/verify` returning UID and role for local vault scoping; no database
+migration was required. Emergency assistance stays accessible with the
+incident feature disabled. Existing Phase 4B models remain rejected and
+unused.
+
+Implementation details, official source links, privacy boundaries, feature
+flags, local testing walkthrough, measured timings, test results, and remaining
+limitations are recorded in `docs/phase-6-fraud-recovery-centre.md`.
+Verification on this branch: backend 104 passed, frontend 26 passed, ML
+workspace 7 passed, production build passed. This work is local and is not
+pushed; Phase 7 has not started. The unrelated existing
+`frontend/src/pages/StatementImport.jsx` edit remains separate.

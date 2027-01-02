@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/statement-import/*.test.js src/financial-analytics/*.test.js src/payment-insights/*.test.js src/scam-scanner/*.test.js"
+    "test": "node --test src/statement-import/*.test.js src/financial-analytics/*.test.js src/payment-insights/*.test.js src/scam-scanner/*.test.js src/recovery/*.test.js"
   },
   "dependencies": {
     "html5-qrcode": "^2.3.9",

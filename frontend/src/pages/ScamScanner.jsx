@@ -268,6 +268,7 @@ export default function ScamScanner() {
     <main className="ss-page">
       <header className="ss-header"><div><p className="ss-kicker">LOCAL CONTENT REVIEW</p><h1>{c.title}</h1><p>{c.subtitle}</p></div><button type="button" onClick={() => setLang(lang === "en" ? "hi" : "en")}>English / हिन्दी</button></header>
       <div className="ss-privacy" role="note"><ShieldAlert aria-hidden="true" /><span>{c.loading} {c.audio}</span></div>
+      <p><Link to="/recovery">Concerned about a payment or communication? Open the recovery centre for 1930 and official reporting guidance.</Link></p>
       <nav className="ss-tabs" aria-label="Scanner input type">{modes.map(([key, Icon, label]) => <button type="button" key={key} aria-pressed={mode === key} onClick={() => changeMode(key)}><Icon aria-hidden="true" />{label}</button>)}</nav>
       <section className="ss-panel">
         <form onSubmit={analyze}>

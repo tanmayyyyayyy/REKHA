@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { QrCode, ShieldAlert, CheckCircle2, Share2, Clock, Volume2 } from "lucide-react";
 import SidebarLayout from "../components/SidebarLayout";
 
@@ -1204,6 +1204,7 @@ export function ProductHome() {
                     {lang === "hi" ? "आपके चुने हुए स्कैन संकेत शामिल हैं। संदेश और भेजने वाले की स्वतंत्र पुष्टि नहीं हुई; इन्हें अकेले धोखाधड़ी का प्रमाण न मानें।" :
                       "Your selected scan observations are included. The content and sender were not independently verified; these observations alone do not prove fraud."}
                   </p>}
+                  <p className="text-sm"><Link className="font-semibold text-red-800 underline" to="/recovery">Need urgent help after a suspected fraud? Call 1930 or open the Recovery Centre.</Link></p>
                   {import.meta.env.VITE_REKHA_V2_HYBRID_ASSESSMENT === "true" &&
                     result.assessment_context?.hybrid_assessment?.model && <p className="text-xs text-slate-700" role="note">
                       {lang === "hi" ? "सत्यापित संगत ML मॉडल उपलब्ध नहीं है; इस जांच में मॉडल अनुमान शामिल नहीं है और समीक्षा उपलब्ध नियमों व संकेतों पर आधारित है।" :

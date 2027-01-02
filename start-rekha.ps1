@@ -20,6 +20,8 @@ function Set-RekhaFlags {
     $env:REKHA_V2_FINANCIAL_ANALYTICS = 'true'
     $env:REKHA_V2_FINANCIAL_PROFILE = 'true'
     $env:REKHA_V2_PAYMENT_INSIGHTS = 'true'
+    $env:REKHA_V2_MULTIMODAL_SCANNER = 'true'
+    $env:REKHA_V2_RECOVERY_CENTRE = 'true'
     $env:DEMO_MODE = 'true'
     $env:DATABASE_URL = 'sqlite:///./rekha_local.db'
 }
@@ -42,6 +44,8 @@ if ($FrontendChild) {
     $env:VITE_REKHA_V2_FINANCIAL_ANALYTICS = 'true'
     $env:VITE_REKHA_V2_FINANCIAL_PROFILE = 'true'
     $env:VITE_REKHA_V2_PAYMENT_INSIGHTS = 'true'
+    $env:VITE_REKHA_V2_MULTIMODAL_SCANNER = 'true'
+    $env:VITE_REKHA_V2_RECOVERY_CENTRE = 'true'
     $env:VITE_API_URL = 'http://127.0.0.1:8001'
     $env:REKHA_LOCAL_API_PORT = '8001'
     Set-Location -LiteralPath $frontend

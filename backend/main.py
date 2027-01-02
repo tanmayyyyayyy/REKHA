@@ -388,6 +388,12 @@ def auth_logout(authorization: str | None = Header(default=None)) -> dict[str, s
     return {"status": "logged_out"}
 
 
+@app.get("/api/auth/verify")
+def auth_verify(user: AuthUser = Depends(get_current_user)) -> dict[str, str]:
+    """Return the authenticated identity needed to scope local encrypted workspaces."""
+    return {"uid": user.uid, "role": user.role}
+
+
 @app.get("/api/payer/assessments")
 def get_my_assessments(user: AuthUser = Depends(get_current_user)) -> list[dict[str, Any]]:
     return user_assessments.get(user.uid, [])

@@ -380,6 +380,7 @@ export default function LakshmanBank() {
                   <td>{money(entry.balance_minor)}</td>
                 </tr>)}</tbody>
               </table></div>
+              <p><Link to="/recovery">Report a concern about a simulated transfer or open emergency reporting guidance</Link></p>
             </section>}
             <footer>Fictional bank. Balances, account changes and transfers are simulated.</footer>
           </main>

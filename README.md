@@ -175,6 +175,10 @@ Accounts are isolated in memory and expire after one hour. Restarting the backen
 - Payment Check: paste a demo payment URI with pa=replacement@demo and an amount, then open Compare a message or invoice. Use "Scan this QR to receive your refund" and original@demo as the original invoice UPI ID. Check the outgoing direction and both destinations in the result. Compare with "Your refund has been credited" and a matching invoice payee.
 - Lakshman Bank: add a new beneficiary and confirm a simulated 100 rupee transfer. Then review a 50000 rupee transfer to the same beneficiary within one hour. REKHA requires independent verification and shows the earlier debit.
 - Investigation Queue: sign in as an admin or bank reviewer and load Reported UPI destinations. Two distinct signed-in demo accounts reporting the same destination produce a community warning. Anonymous submissions do not count toward that warning. Repeated submissions from the same account within 30 days are counted once. Reviewer status records an evidence check and does not certify the destination.
+
+## Emergency recovery centre
+
+Open `/recovery` for immediate 1930 calling/copy, the official [National Cyber Crime Reporting Portal](https://cybercrime.gov.in/), and customer-controlled incident records. Incident descriptions stay in the browser's encrypted vault. The centre does not file complaints, freeze accounts, reverse transfers, or guarantee recovery. See `docs/phase-6-fraud-recovery-centre.md` for feature flags, privacy boundaries, and a manual walkthrough.
 ## Phase 1 private statement workspace
 
 Run the frontend on your laptop with both flags enabled, then open **Import Statement** or **http://localhost:5175/statements**. Use a trusted browser profile. For example, from the repository root in PowerShell:

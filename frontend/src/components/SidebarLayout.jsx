@@ -25,6 +25,7 @@ const SIDEBAR_COPY = {
     overview: "Overview",
     check: "Payment Check",
     scanner: "Scam Scanner",
+    recovery: "Recovery Centre",
     demo: "Demo Centre",
     intel: "Intelligence Lab",
     cases: "Investigation Queue",
@@ -41,6 +42,7 @@ const SIDEBAR_COPY = {
     overview: "मुख्य पृष्ठ",
     check: "पेमेंट जांच",
     scanner: "स्कैम स्कैनर",
+    recovery: "सहायता और रिकवरी",
     demo: "डेमो केंद्र",
     intel: "इंटेलिजेंस लैब",
     cases: "जांच कतार",
@@ -148,6 +150,7 @@ const NAV = [
   { to: "/", key: "overview", icon: ShieldCheck },
   { to: "/check", key: "check", icon: ShieldCheck },
   { to: "/scanner", key: "scanner", icon: ScanSearch },
+  { to: "/recovery", key: "recovery", icon: AlertOctagon },
   { to: "/demo", key: "demo", icon: PlayCircle },
   { to: "/intelligence", key: "intel", icon: BrainCircuit },
   { to: "/cases", key: "cases", icon: FolderSearch },
@@ -430,8 +433,8 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
                 </div>
                 <p className="text-sm text-[#0F172A] font-medium">
                   {lang === "hi"
-                    ? "घबराएं नहीं। गोल्डन आवर (पहले कुछ घंटों) में तुरंत कार्रवाई करने से पैसे फ्रीज़ होने की संभावना बढ़ जाती है।"
-                    : "Stay calm. Acting within the Golden Hour (first few hours) gives the best chance to freeze stolen funds."}
+                    ? "वित्तीय साइबर धोखाधड़ी की सूचना 1930 पर दें और अपने बैंक से सत्यापित आधिकारिक माध्यम से संपर्क करें। पैसे रुकने या वापस मिलने की गारंटी नहीं है।"
+                    : "Report financial cyber fraud at 1930 and contact your bank through a verified official channel. A payment stop or recovery is not guaranteed."}
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <a
@@ -458,13 +461,13 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
                   </li>
                   <li>
                     {lang === "hi"
-                      ? "अपने बैंक की आधिकारिक हेल्पलाइन पर कॉल करके UPI/नेटबैंकिंग अस्थायी रूप से ब्लॉक कराएं।"
-                      : "Call your bank's official helpline to temporarily freeze UPI/netbanking and dispute the transaction."}
+                      ? "बैंक से प्रभावित खाते या भुगतान के लिए सुरक्षा कदम पूछें।"
+                      : "Ask the bank about protective steps for the affected account or payment."}
                   </li>
                   <li>
                     {lang === "hi"
-                      ? "संदिग्ध कॉल/SMS/WhatsApp की रिपोर्ट Chakshu (sancharsaathi.gov.in) पर करें।"
-                      : "Report scam calls, SMS, or WhatsApp numbers on Chakshu (sancharsaathi.gov.in)."}
+                      ? "संबंधित संदर्भ और बातचीत सुरक्षित रखें।"
+                      : "Preserve relevant references and communications."}
                   </li>
                   <li>
                     {lang === "hi"
@@ -472,6 +475,9 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
                       : "Beware of recovery scams: never pay anyone claiming they can recover your money for a fee."}
                   </li>
                 </ol>
+                <NavLink to="/recovery" onClick={() => setSosOpen(false)} className="text-sm font-semibold text-[#991B1B] underline">
+                  {lang === "hi" ? "रिकवरी केंद्र खोलें" : "Open the Recovery Centre"}
+                </NavLink>
               </div>
             </div>
           )}

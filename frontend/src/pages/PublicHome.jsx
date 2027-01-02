@@ -57,6 +57,7 @@ export default function PublicHome() {
         <Link to="/checkout" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "मर्चेंट चेकआउट" : "Merchant Checkout"}</Link>
         <Link to="/intelligence" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "इंटेलिजेंस लैब" : "Intelligence Lab"}</Link>
         <Link to="/cases" style={{ color: "#0F172A", textDecoration: "none" }}>{hi ? "जांच कतार" : "Investigation Queue"}</Link>
+        <Link to="/recovery" style={{ color: "#B91C1C", textDecoration: "none" }}>{hi ? "धोखाधड़ी के बाद सहायता" : "Fraud recovery help"}</Link>
       </nav>
       <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
         <button type="button" onClick={() => setSosOpen(true)} style={{ minHeight: "38px", padding: "0 14px", borderRadius: "999px", border: "none", background: "#B91C1C", color: "#FFFFFF", font: "700 13px Inter, sans-serif", cursor: "pointer" }}>{hi ? "आपातकालीन (1930)" : "Emergency (1930)"}</button>
@@ -216,11 +217,12 @@ export default function PublicHome() {
         <button type="button" onClick={() => setSosOpen(false)} style={{ border: "none", background: "#F1F5F9", borderRadius: "8px", padding: "6px 10px", cursor: "pointer", fontWeight: 600 }}>✕</button>
       </div>
       <p style={{ margin: 0, fontSize: "14px", color: "#0F172A" }}>
-        {hi ? "घबराएं नहीं। गोल्डन आवर में तुरंत कार्रवाई करने से पैसे फ्रीज़ होने की संभावना बढ़ जाती है।" : "Stay calm. Acting within the Golden Hour gives the best chance to freeze stolen funds."}
+        {hi ? "वित्तीय साइबर धोखाधड़ी की तुरंत सूचना 1930 पर दें और अपने बैंक से आधिकारिक माध्यम द्वारा संपर्क करें। पैसा रुकने या वापस मिलने की गारंटी नहीं है।" : "Report financial cyber fraud promptly at 1930 and contact your bank through an official channel. A payment stop or recovery is not guaranteed."}
       </p>
       <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
         <a href="tel:1930" style={{ flex: 1, textAlign: "center", padding: "10px 14px", borderRadius: "10px", background: "#B91C1C", color: "#FFFFFF", fontWeight: 700, textDecoration: "none", fontSize: "14px" }}>{hi ? "1930 पर कॉल करें" : "Call 1930 Now"}</a>
         <a href="https://cybercrime.gov.in" target="_blank" rel="noreferrer" style={{ flex: 1, textAlign: "center", padding: "10px 14px", borderRadius: "10px", background: "#1D4ED8", color: "#FFFFFF", fontWeight: 600, textDecoration: "none", fontSize: "14px" }}>cybercrime.gov.in</a>
+        <Link to="/recovery" style={{ flex: 1, textAlign: "center", padding: "10px 14px", borderRadius: "10px", background: "#FFFFFF", color: "#991B1B", border: "1px solid #FCA5A5", fontWeight: 600, textDecoration: "none", fontSize: "14px" }}>{hi ? "घटना रिकॉर्ड और सहायता" : "Recovery centre and incident record"}</Link>
       </div>
       <ol style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "#334155", lineHeight: 1.6 }}>
         <li>{hi ? "धमकी भरी कॉल पर हैं तो तुरंत फ़ोन काट दें। असली पुलिस/CBI पैसे नहीं मांगती।" : "If you are on a threat or Digital Arrest call, hang up immediately."}</li>
