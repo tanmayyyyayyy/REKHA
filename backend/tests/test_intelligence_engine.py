@@ -188,6 +188,19 @@ def test_audio_binary_signature_rejects_spoofed_extension(tmp_path):
     assert "signature" in res["error"]
 
 
+def test_ml_router_rate_limiter_enforces_429():
+    import pytest
+    from fastapi import HTTPException
+    from ml_router import check_rate_limit
+
+    key = "test_rl_user_unique"
+    check_rate_limit(key, limit_per_min=2)
+    check_rate_limit(key, limit_per_min=2)
+    with pytest.raises(HTTPException) as exc:
+        check_rate_limit(key, limit_per_min=2)
+    assert exc.value.status_code == 429
+
+
 def test_multihop_graph_traversal():
     from ml_pipeline.neo4j_adapter import FraudGraphAdapter
 

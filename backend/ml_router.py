@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import json
+import os
+import threading
 import time
+from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any, Literal
 
@@ -56,6 +59,37 @@ class InvestigateRequest(MlPredictRequest):
     sim_swap_detected: bool | None = None
 
 
+_RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+_RATE_LOCK = threading.Lock()
+
+
+def check_rate_limit(key: str, limit_per_min: int | None = None) -> None:
+    """In-process sliding-window rate limiter returning HTTP 429 with Retry-After when exceeded."""
+    if limit_per_min is not None:
+        limit = limit_per_min
+    else:
+        try:
+            limit = int(os.getenv("REKHA_RATE_LIMIT_PER_MIN", "60"))
+        except ValueError:
+            limit = 60
+    if limit <= 0:
+        return
+    now = time.monotonic()
+    window_start = now - 60.0
+    with _RATE_LOCK:
+        bucket = _RATE_BUCKETS[key]
+        while bucket and bucket[0] < window_start:
+            bucket.popleft()
+        if len(bucket) >= limit:
+            retry_after = max(1, int(60.0 - (now - bucket[0])) + 1)
+            raise HTTPException(
+                status_code=429,
+                detail="Rate limit exceeded. Try again shortly.",
+                headers={"Retry-After": str(retry_after)},
+            )
+        bucket.append(now)
+
+
 def _run_predict(data: dict[str, Any]) -> dict[str, Any]:
     t0 = time.perf_counter()
     res = predict_transaction(data)
@@ -86,6 +120,7 @@ def ml_model_metrics(user: AuthUser = Depends(get_current_user)) -> dict[str, An
 
 @router.post("/api/v1/ml/predict")
 def ml_predict(payload: MlPredictRequest, user: AuthUser = Depends(get_current_user)) -> dict[str, Any]:
+    check_rate_limit(f"predict:{user.uid}")
     return _run_predict(payload.model_dump())
 
 
@@ -109,6 +144,7 @@ def intelligence_investigate(
     user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Run XGBoost -> SHAP -> Graph -> Unified Intelligence Engine workflow."""
+    check_rate_limit(f"investigate:{user.uid}")
     data = payload.model_dump()
     ml_result = _run_predict(data)
     payee = (payload.payee_upi_id or "").strip()
