@@ -121,3 +121,16 @@ class FinancialProfileRow(Base):
     summary: Mapped[dict] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
+
+class ScamScanEvidenceRow(Base):
+    """Consent-saved metadata only; never stores submitted text or files."""
+
+    __tablename__ = "scam_scan_evidence"
+
+    scan_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_uid: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    input_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    indicators: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    source: Mapped[str] = mapped_column(String(32), nullable=False, default="local_rules")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+

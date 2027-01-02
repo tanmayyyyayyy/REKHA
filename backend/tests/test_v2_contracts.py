@@ -28,6 +28,12 @@ def test_financial_analytics_requires_v2_and_statement_import():
     assert not V2Flags.from_env({"REKHA_V2_FINANCIAL_ANALYTICS": "true"}).financial_analytics
 
 
+def test_multimodal_scanner_requires_master_flag():
+    assert not V2Flags.from_env({"REKHA_V2_MULTIMODAL_SCANNER": "true"}).multimodal_scanner
+    flags = V2Flags.from_env({"REKHA_V2_ENABLED": "true", "REKHA_V2_MULTIMODAL_SCANNER": "true"})
+    assert flags.multimodal_scanner
+
+
 def test_financial_profile_requires_its_flag_and_statement_import():
     flags = V2Flags.from_env({"REKHA_V2_ENABLED": "true", "REKHA_V2_STATEMENT_IMPORT": "true",
                               "REKHA_V2_FINANCIAL_PROFILE": "true", "REKHA_V2_PAYMENT_INSIGHTS": "true"})
