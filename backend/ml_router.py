@@ -16,6 +16,12 @@ from intelligence_engine import aggregate_intelligence
 from investigation_store import get_investigation, list_investigations, save_investigation
 from ml_pipeline.neo4j_adapter import FraudGraphAdapter
 from ml_pipeline.predict import DEFAULT_MODEL_PATH, predict_transaction
+from monitoring_store import (
+    get_monitoring_health,
+    get_monitoring_history,
+    get_monitoring_summary,
+    record_monitoring_event,
+)
 from rekha_engine.auth import AuthUser, get_current_user, require_role
 
 router = APIRouter(tags=["rekha-intelligence"])
@@ -98,6 +104,13 @@ def _run_predict(data: dict[str, Any]) -> dict[str, Any]:
     _MONITOR["total_latency_ms"] += elapsed_ms
     level = res.get("risk_level", "UNKNOWN")
     _MONITOR["risk_distribution"][level] = _MONITOR["risk_distribution"].get(level, 0) + 1
+    record_monitoring_event(
+        event_type="prediction",
+        risk_level=level,
+        latency_ms=elapsed_ms,
+        model_version=_MONITOR["model_version"],
+        success=bool(res.get("model_loaded", True)),
+    )
     return {**res, "latency_ms": round(elapsed_ms, 2)}
 
 
@@ -126,16 +139,37 @@ def ml_predict(payload: MlPredictRequest, user: AuthUser = Depends(get_current_u
 
 @router.get("/api/v1/ml/monitoring")
 def ml_monitoring(user: AuthUser = Depends(require_role("admin", "bank_reviewer"))) -> dict[str, Any]:
-    count = int(_MONITOR["prediction_count"])
-    avg_ms = (_MONITOR["total_latency_ms"] / count) if count else 0.0
-    return {
-        "model_version": _MONITOR["model_version"],
-        "graph_backend": _GRAPH.backend,
-        "prediction_count": count,
-        "avg_latency_ms": round(avg_ms, 2),
-        "risk_distribution": _MONITOR["risk_distribution"],
-        "note": "In-process runtime telemetry; production drift monitoring requires labelled real-world feedback.",
-    }
+    return get_monitoring_summary(model_version=_MONITOR["model_version"], graph_backend=_GRAPH.backend)
+
+
+@router.get("/api/v1/ml/monitoring/health")
+def ml_monitoring_health(user: AuthUser = Depends(require_role("admin", "bank_reviewer"))) -> dict[str, Any]:
+    return get_monitoring_health(graph_backend=_GRAPH.backend)
+
+
+@router.get("/api/v1/ml/monitoring/history")
+def ml_monitoring_history(
+    interval: Literal["hourly", "daily"] = "daily",
+    start_date: str | None = None,
+    end_date: str | None = None,
+    user: AuthUser = Depends(require_role("admin", "bank_reviewer")),
+) -> dict[str, Any]:
+    from datetime import datetime
+
+    start_dt = None
+    end_dt = None
+    try:
+        if start_date:
+            start_dt = datetime.fromisoformat(start_date.replace("Z", "+00:00"))
+        if end_date:
+            end_dt = datetime.fromisoformat(end_date.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=f"Invalid date format: {exc}") from exc
+    if start_dt and end_dt and start_dt > end_dt:
+        raise HTTPException(status_code=422, detail="start_date must be <= end_date")
+    if start_dt and end_dt and (end_dt - start_dt).days > 90:
+        raise HTTPException(status_code=422, detail="Date range cannot exceed 90 days")
+    return get_monitoring_history(interval=interval, start_dt=start_dt, end_dt=end_dt)
 
 
 @router.post("/api/v1/intelligence/investigate")
@@ -175,6 +209,15 @@ def intelligence_investigate(
         unified_assessment=unified,
         account_id=account_id,
         metadata={"device_id": device_id, "requested_by": user.uid} if device_id else {"requested_by": user.uid},
+    )
+    record_monitoring_event(
+        event_type="investigation",
+        risk_level=str(unified.get("final_risk") or "UNKNOWN"),
+        latency_ms=float(ml_result.get("latency_ms") or 0.0),
+        model_version=_MONITOR["model_version"],
+        recommended_action=str(unified.get("recommended_action") or ""),
+        human_approval_required=bool(unified.get("human_approval_required")),
+        success=True,
     )
     return {
         "investigation_id": saved["investigation_id"],

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Bar, BarChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import FraudNetworkGraph from "./FraudNetworkGraph";
 
 const API = import.meta.env.VITE_API_URL || "";
@@ -10,6 +11,7 @@ function authFetch(url, options = {}) {
   return fetch(url, { ...options, headers }).then(async (res) => {
     if (res.status === 401) throw new Error("Sign in required (401). Please authenticate to access intelligence APIs.");
     if (res.status === 403) throw new Error("Insufficient permissions (403) for this intelligence resource.");
+    if (res.status === 429) throw new Error("Rate limit exceeded (429). Please wait before retrying.");
     if (!res.ok) throw new Error(`Request failed (${res.status})`);
     return res.json();
   });
@@ -53,6 +55,12 @@ export default function MlIntelligencePanel() {
 
   const [monitoring, setMonitoring] = useState(null);
   const [monError, setMonError] = useState("");
+  const [monHealth, setMonHealth] = useState(null);
+  const [monHistory, setMonHistory] = useState([]);
+  const [monInterval, setMonInterval] = useState("daily");
+  const [monHistError, setMonHistError] = useState("");
+  const [monStart, setMonStart] = useState("");
+  const [monEnd, setMonEnd] = useState("");
 
   const [minAccounts, setMinAccounts] = useState(2);
   const [rings, setRings] = useState(null);
@@ -85,13 +93,29 @@ export default function MlIntelligencePanel() {
       .catch((err) => setHistoryError(err.message || "Investigation history unavailable."));
   };
 
-  const fetchMonitoring = () => {
+  const fetchMonitoring = (interval = monInterval, start = monStart, end = monEnd) => {
     authFetch(`${API}/api/v1/ml/monitoring`)
       .then((d) => {
         setMonitoring(d);
         setMonError("");
       })
       .catch((err) => setMonError(err.message || "Monitoring unavailable."));
+    authFetch(`${API}/api/v1/ml/monitoring/health`)
+      .then((d) => setMonHealth(d))
+      .catch(() => setMonHealth(null));
+    const params = new URLSearchParams({ interval });
+    if (start) params.set("start_date", `${start}T00:00:00Z`);
+    if (end) params.set("end_date", `${end}T23:59:59Z`);
+    if (start && end && start > end) {
+      setMonHistError("Start date must be before or equal to end date.");
+      return;
+    }
+    authFetch(`${API}/api/v1/ml/monitoring/history?${params.toString()}`)
+      .then((d) => {
+        setMonHistory(Array.isArray(d?.items) ? d.items : []);
+        setMonHistError("");
+      })
+      .catch((err) => setMonHistError(err.message || "Monitoring history unavailable."));
   };
 
   useEffect(() => {
@@ -598,6 +622,113 @@ export default function MlIntelligencePanel() {
             </div>
           )}
         </div>
+      </div>
+      <div className="rounded-xl border border-slate-200 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-base font-semibold text-slate-900">Historical Monitoring & Health</h3>
+            <p className="text-xs text-slate-500">
+              Persistent telemetry (GET /api/v1/ml/monitoring/history &amp; /health).
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <input
+              type="date"
+              value={monStart}
+              onChange={(e) => {
+                setMonStart(e.target.value);
+                fetchMonitoring(monInterval, e.target.value, monEnd);
+              }}
+              aria-label="Monitoring start date"
+              className="rounded border border-slate-300 px-1.5 py-1"
+            />
+            <input
+              type="date"
+              value={monEnd}
+              onChange={(e) => {
+                setMonEnd(e.target.value);
+                fetchMonitoring(monInterval, monStart, e.target.value);
+              }}
+              aria-label="Monitoring end date"
+              className="rounded border border-slate-300 px-1.5 py-1"
+            />
+            {["daily", "hourly"].map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => {
+                  setMonInterval(opt);
+                  fetchMonitoring(opt);
+                }}
+                className={`rounded border px-2 py-1 font-medium capitalize ${
+                  monInterval === opt
+                    ? "border-slate-900 bg-slate-900 text-white"
+                    : "border-slate-300 text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                {opt}
+              </button>
+            ))}
+          </div>
+        </div>
+        {monHealth && (
+          <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-600">
+            <span>
+              DB ({monHealth.database?.dialect}): <strong>{monHealth.database?.status}</strong>
+            </span>
+            <span>
+              Graph ({monHealth.graph?.backend}): <strong>{monHealth.graph?.status}</strong>
+            </span>
+          </div>
+        )}
+        {monHistError && <p className="mt-2 text-xs text-red-600">{monHistError}</p>}
+        {!monHistError && monHistory.length === 0 ? (
+          <p className="mt-3 text-xs text-slate-500">No historical monitoring events recorded yet.</p>
+        ) : (
+          <div className="mt-3 grid gap-4 lg:grid-cols-2">
+            <div className="h-44">
+              <p className="mb-1 text-xs font-medium text-slate-600">Predictions &amp; Investigations</p>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={monHistory}>
+                  <XAxis dataKey="bucket" tick={{ fontSize: 10 }} />
+                  <YAxis tick={{ fontSize: 10 }} />
+                  <Tooltip />
+                  <Bar dataKey="predictions" fill="#0f172a" name="Predictions" />
+                  <Bar dataKey="investigations" fill="#4f46e5" name="Investigations" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="h-44">
+              <p className="mb-1 text-xs font-medium text-slate-600">Avg Prediction Latency (ms)</p>
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={monHistory}>
+                  <XAxis dataKey="bucket" tick={{ fontSize: 10 }} />
+                  <YAxis tick={{ fontSize: 10 }} />
+                  <Tooltip />
+                  <Line type="monotone" dataKey="avg_latency_ms" stroke="#059669" name="Avg Latency (ms)" />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+            {monitoring?.risk_distribution && (
+              <div className="h-44 lg:col-span-2">
+                <p className="mb-1 text-xs font-medium text-slate-600">Risk Distribution</p>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={["LOW", "MEDIUM", "HIGH", "CRITICAL"].map((level) => ({
+                      level,
+                      count: monitoring.risk_distribution[level] || 0,
+                    }))}
+                  >
+                    <XAxis dataKey="level" tick={{ fontSize: 10 }} />
+                    <YAxis tick={{ fontSize: 10 }} />
+                    <Tooltip />
+                    <Bar dataKey="count" fill="#dc2626" name="Events" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+        )}
       </div>
       <FraudNetworkGraph rings={rings} />
     </section>
