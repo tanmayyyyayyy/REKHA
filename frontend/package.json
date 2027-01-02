@@ -7,12 +7,13 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/statement-import/*.test.js src/financial-analytics/*.test.js"
+    "test": "node --test src/statement-import/*.test.js src/financial-analytics/*.test.js src/components/*.test.js",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "html5-qrcode": "^2.3.9",
-    "jsqr": "^1.4.0",
     "jspdf": "^4.2.1",
+    "jsqr": "^1.4.0",
     "lucide-react": "^0.460.0",
     "papaparse": "^5.7.2",
     "pdfjs-dist": "^6.5.438",
@@ -24,6 +25,7 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.0.0",
     "@vitejs/plugin-react": "^4.3.4",
     "fake-indexeddb": "^6.2.9",
