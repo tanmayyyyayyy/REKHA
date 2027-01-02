@@ -9,11 +9,15 @@ from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
 
 from intelligence_engine import aggregate_intelligence
 from investigation_store import get_investigation, list_investigations, save_investigation
+from ml_pipeline.bank_rails_adapter import ProviderRegistry
+from ml_pipeline.comm_intelligence import analyze_sms, analyze_url
+from ml_pipeline.dataset_registry import get_dataset, list_datasets
+from ml_pipeline.model_registry import get_model, list_models
 from ml_pipeline.neo4j_adapter import FraudGraphAdapter
 from ml_pipeline.predict import DEFAULT_MODEL_PATH, predict_transaction
 from monitoring_store import (
@@ -285,3 +289,226 @@ def intelligence_assess(
     user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
     return aggregate_intelligence(payload.model_dump())
+
+
+class TextAnalyzeRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+
+
+class UrlAnalyzeRequest(BaseModel):
+    url: str = Field(min_length=1, max_length=2048)
+
+
+@router.get("/api/v1/datasets")
+def api_list_datasets(user: AuthUser = Depends(get_current_user)) -> dict[str, Any]:
+    items = list_datasets()
+    return {"count": len(items), "items": items}
+
+
+@router.get("/api/v1/datasets/{dataset_id}")
+def api_get_dataset(dataset_id: str, user: AuthUser = Depends(get_current_user)) -> dict[str, Any]:
+    meta = get_dataset(dataset_id)
+    if meta is None:
+        raise HTTPException(status_code=404, detail="Dataset not found")
+    return meta
+
+
+@router.post("/api/v1/scam/sms/analyze")
+def api_analyze_sms(payload: TextAnalyzeRequest, user: AuthUser = Depends(get_current_user)) -> dict[str, Any]:
+    return analyze_sms(payload.text)
+
+
+@router.post("/api/v1/scam/url/analyze")
+def api_analyze_url(payload: UrlAnalyzeRequest, user: AuthUser = Depends(get_current_user)) -> dict[str, Any]:
+    return analyze_url(payload.url)
+
+
+@router.get("/api/v1/providers")
+def api_provider_status(user: AuthUser = Depends(require_role("admin", "bank_reviewer"))) -> dict[str, Any]:
+    return ProviderRegistry().status()
+
+
+@router.get("/api/v1/models")
+def api_list_models(user: AuthUser = Depends(get_current_user)) -> dict[str, Any]:
+    items = list_models()
+    return {"count": len(items), "items": items}
+
+
+@router.get("/api/v1/models/{model_id}")
+def api_get_model(model_id: str, user: AuthUser = Depends(get_current_user)) -> dict[str, Any]:
+    meta = get_model(model_id)
+    if meta is None:
+        raise HTTPException(status_code=404, detail="Model not found")
+    return meta
+
+
+@router.get("/api/v1/models/{model_id}/metrics")
+def api_get_model_metrics(model_id: str, user: AuthUser = Depends(get_current_user)) -> dict[str, Any]:
+    meta = get_model(model_id)
+    if meta is None:
+        raise HTTPException(status_code=404, detail="Model not found")
+    if model_id == "paysim_xgb_v1" and METRICS_PATH.exists():
+        return {"model_id": model_id, "available": True, **json.loads(METRICS_PATH.read_text(encoding="utf-8"))}
+    return {
+        "model_id": model_id,
+        "dataset_id": meta["dataset_id"],
+        "available": False,
+        "metrics": None,
+        "reason": "Model artifact/metrics not yet trained on local dataset.",
+    }
+
+
+@router.post("/api/v1/models/{model_id}/predict")
+def api_predict_model(
+    model_id: str,
+    payload: dict[str, Any],
+    user: AuthUser = Depends(get_current_user),
+) -> dict[str, Any]:
+    meta = get_model(model_id)
+    if meta is None:
+        raise HTTPException(status_code=404, detail="Model not found")
+    check_rate_limit(f"predict:{user.uid}")
+    if model_id == "paysim_xgb_v1":
+        validated = MlPredictRequest(**payload)
+        return _run_predict(validated.model_dump())
+    return {
+        "model_id": model_id,
+        "model_loaded": False,
+        "status": "unavailable",
+        "fraud_probability": None,
+        "explanations": [],
+        "reason": "Experimental model artifact not yet trained on local dataset.",
+    }
+
+
+@router.post("/api/v1/models/{model_id}/explain")
+def api_explain_model(
+    model_id: str,
+    payload: dict[str, Any],
+    user: AuthUser = Depends(get_current_user),
+) -> dict[str, Any]:
+    meta = get_model(model_id)
+    if meta is None:
+        raise HTTPException(status_code=404, detail="Model not found")
+    check_rate_limit(f"predict:{user.uid}")
+    if model_id == "paysim_xgb_v1":
+        validated = MlPredictRequest(**payload)
+        res = _run_predict(validated.model_dump())
+        return {
+            "model_id": model_id,
+            "available": bool(res.get("model_loaded")),
+            "explanations": res.get("explanations", []),
+        }
+    return {
+        "model_id": model_id,
+        "available": False,
+        "explanations": [],
+        "reason": "Experimental model artifact not yet trained on local dataset.",
+    }
+
+
+@router.get("/api/v1/audio/models/status")
+def api_audio_models_status(user: AuthUser = Depends(get_current_user)) -> dict[str, Any]:
+    whisper_model = os.getenv("REKHA_WHISPER_MODEL", "").strip()
+    whisper_device = os.getenv("REKHA_WHISPER_DEVICE", "cpu").strip() or "cpu"
+    deepfake_path = os.getenv("REKHA_DEEPFAKE_MODEL_PATH", "").strip()
+    return {
+        "whisper": {
+            "configured": bool(whisper_model),
+            "model": whisper_model or None,
+            "device": whisper_device,
+            "status": "configured_not_loaded" if whisper_model else "unavailable",
+        },
+        "deepfake": {
+            "configured": bool(deepfake_path and Path(deepfake_path).exists()),
+            "status": "weights_present_runtime_pending"
+            if (deepfake_path and Path(deepfake_path).exists())
+            else "unavailable",
+        },
+    }
+
+
+class AudioTranscriptCheckRequest(BaseModel):
+    transcript: str = Field(min_length=1, max_length=10000)
+    consent_granted: bool = False
+
+
+@router.post("/api/v1/audio/transcribe")
+def api_audio_transcribe_notice(
+    payload: AudioTranscriptCheckRequest,
+    user: AuthUser = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Consent-gated audio transcript analysis; returns explicit unavailable for live Whisper weights."""
+    from ml_pipeline.call_and_deepfake import analyze_call_transcript
+
+    if not payload.consent_granted:
+        raise HTTPException(status_code=403, detail="Explicit user consent is required before audio analysis.")
+    return analyze_call_transcript(payload.transcript, consent_granted=True)
+
+
+@router.post("/api/v1/audio/upload")
+async def api_audio_upload(
+    file: UploadFile = File(...),
+    consent_granted: bool = Form(default=False),
+    transaction_id: str = Form(default="TXN_CALL"),
+    user: AuthUser = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Authenticated multipart audio upload with consent, 25 MB limit, signature check, and guaranteed cleanup."""
+    import tempfile
+    from ml_pipeline.call_and_deepfake import MAX_AUDIO_BYTES, analyze_call_audio
+
+    if not consent_granted:
+        raise HTTPException(status_code=403, detail="Explicit user consent is required before audio upload.")
+
+    suffix = Path(file.filename or "").suffix.lower()
+    raw = await file.read(MAX_AUDIO_BYTES + 1)
+    if len(raw) > MAX_AUDIO_BYTES:
+        raise HTTPException(status_code=413, detail="Audio file exceeds 25 MB limit.")
+
+    tmp_path: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+            tmp.write(raw)
+            tmp_path = tmp.name
+        result = analyze_call_audio(tmp_path, consent_granted=True, transaction_id=transaction_id)
+        if result.get("status") == "invalid_audio":
+            raise HTTPException(status_code=400, detail=result.get("metadata", {}).get("error", "Invalid audio file."))
+        return result
+    finally:
+        if tmp_path:
+            try:
+                Path(tmp_path).unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+class AmlAnalyzeRequest(BaseModel):
+    edges: list[dict[str, Any]] = Field(min_length=1, max_length=5000)
+    fan_threshold: int = Field(default=3, ge=2, le=100)
+    max_cycle_len: int = Field(default=4, ge=2, le=6)
+    ingest_to_graph: bool = False
+
+
+@router.post("/api/v1/aml/analyze")
+def api_aml_analyze(
+    payload: AmlAnalyzeRequest,
+    user: AuthUser = Depends(require_role("admin", "bank_reviewer")),
+) -> dict[str, Any]:
+    """Analyze AMLSim-style edges for circular transfers and mule fan-in/fan-out hubs."""
+    from ml_pipeline.amlsim_adapter import (
+        detect_circular_transfers,
+        detect_fan_in_fan_out,
+        import_amlsim_to_graph,
+    )
+
+    cycles = detect_circular_transfers(payload.edges, max_len=payload.max_cycle_len)
+    hubs = detect_fan_in_fan_out(payload.edges, threshold=payload.fan_threshold)
+    ingested = import_amlsim_to_graph(payload.edges, _GRAPH) if payload.ingest_to_graph else None
+    return {
+        "source": "synthetic_amlsim",
+        "graph_backend": _GRAPH.backend,
+        "circular_transfers": cycles,
+        "hubs": hubs,
+        "ingestion": ingested,
+        "disclaimer": "Synthetic AML investigative signal only — graph connections never establish criminal activity.",
+    }

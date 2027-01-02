@@ -60,6 +60,34 @@ def validate_audio_file(audio_path: str) -> dict[str, Any]:
     return meta
 
 
+def prepare_wav_for_spoof_model(
+    audio_path: str,
+    target_sr: int = 16000,
+    max_duration_s: float = 10.0,
+) -> dict[str, Any]:
+    """Validate and inspect PCM WAV readiness for 16 kHz mono spoof-detection models."""
+    meta = validate_audio_file(audio_path)
+    if not meta.get("valid"):
+        return {"ready": False, "error": meta.get("error", "Invalid audio.")}
+    if meta.get("extension") != ".wav":
+        return {"ready": False, "error": "Only PCM .wav preprocessing is built in without ffmpeg/torchaudio."}
+    if meta.get("wav_metadata_error"):
+        return {"ready": False, "error": meta["wav_metadata_error"]}
+    sr = int(meta.get("sample_rate_hz") or 0)
+    dur = float(meta.get("duration_seconds") or 0.0)
+    if dur <= 0 or dur > max_duration_s:
+        return {"ready": False, "error": f"Audio duration ({dur}s) must be in (0, {max_duration_s}s]."}
+    return {
+        "ready": True,
+        "sample_rate_hz": sr,
+        "target_sample_rate_hz": target_sr,
+        "needs_resample": sr != target_sr,
+        "channels": meta.get("channels"),
+        "needs_mono_mix": int(meta.get("channels") or 1) > 1,
+        "duration_seconds": dur,
+    }
+
+
 def transcribe_audio(audio_path: str, consent_granted: bool = False) -> dict[str, Any]:
     """Transcribe audio with Whisper when installed & configured; else return unavailable."""
     if not consent_granted:
@@ -80,20 +108,34 @@ def transcribe_audio(audio_path: str, consent_granted: bool = False) -> dict[str
 
 
 def detect_deepfake_audio(audio_path: str, consent_granted: bool = False) -> dict[str, Any]:
-    """Run deepfake audio detector when weights are configured; else return unavailable."""
+    """Run AASIST-compatible deepfake detector when weights are configured; else return unavailable."""
     if not consent_granted:
         raise PermissionError("Explicit user consent is required before deepfake analysis.")
     model_path = os.getenv("REKHA_DEEPFAKE_MODEL_PATH", "").strip()
     if not model_path or not Path(model_path).exists():
         return {
+            "model_id": "aasist",
+            "model_version": None,
             "status": "unavailable",
-            "reason": "REKHA_DEEPFAKE_MODEL_PATH not configured or missing.",
             "deepfake_probability": None,
+            "genuine_probability": None,
+            "prediction": None,
+            "confidence": None,
+            "processing_time_ms": None,
+            "evidence": [],
+            "limitations": ["REKHA_DEEPFAKE_MODEL_PATH not configured or missing."],
         }
     return {
+        "model_id": "aasist",
+        "model_version": None,
         "status": "unavailable",
-        "reason": "Deepfake inference runtime not attached; weights path verified only.",
         "deepfake_probability": None,
+        "genuine_probability": None,
+        "prediction": None,
+        "confidence": None,
+        "processing_time_ms": None,
+        "evidence": [],
+        "limitations": ["Deepfake inference runtime not attached; weights path verified only."],
     }
 
 

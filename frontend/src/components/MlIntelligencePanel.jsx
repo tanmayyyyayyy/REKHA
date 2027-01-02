@@ -70,6 +70,69 @@ export default function MlIntelligencePanel() {
   const [monStart, setMonStart] = useState("");
   const [monEnd, setMonEnd] = useState("");
 
+  const [smsText, setSmsText] = useState("");
+  const [smsResult, setSmsResult] = useState(null);
+  const [smsError, setSmsError] = useState("");
+  const [smsLoading, setSmsLoading] = useState(false);
+
+  const [urlInput, setUrlInput] = useState("");
+  const [urlResult, setUrlResult] = useState(null);
+  const [urlError, setUrlError] = useState("");
+  const [urlLoading, setUrlLoading] = useState(false);
+
+  const [models, setModels] = useState([]);
+  const [modelsError, setModelsError] = useState("");
+  const [selectedModelId, setSelectedModelId] = useState("paysim_xgb_v1");
+
+  const fetchModels = () => {
+    authFetch(`${API}/api/v1/models`)
+      .then((d) => {
+        setModels(Array.isArray(d?.items) ? d.items : []);
+        setModelsError("");
+      })
+      .catch((err) => setModelsError(err.message || "Model registry unavailable."));
+  };
+
+  const runSmsAnalyze = async () => {
+    if (!smsText.trim()) return;
+    setSmsLoading(true);
+    setSmsError("");
+    try {
+      setSmsResult(
+        await authFetch(`${API}/api/v1/scam/sms/analyze`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: smsText }),
+        })
+      );
+    } catch (err) {
+      setSmsError(err.message || "SMS analysis failed.");
+      setSmsResult(null);
+    } finally {
+      setSmsLoading(false);
+    }
+  };
+
+  const runUrlAnalyze = async () => {
+    if (!urlInput.trim()) return;
+    setUrlLoading(true);
+    setUrlError("");
+    try {
+      setUrlResult(
+        await authFetch(`${API}/api/v1/scam/url/analyze`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: urlInput }),
+        })
+      );
+    } catch (err) {
+      setUrlError(err.message || "URL analysis failed.");
+      setUrlResult(null);
+    } finally {
+      setUrlLoading(false);
+    }
+  };
+
   const [minAccounts, setMinAccounts] = useState(2);
   const [rings, setRings] = useState(null);
   const [ringsError, setRingsError] = useState("");
@@ -145,6 +208,7 @@ export default function MlIntelligencePanel() {
     fetchMonitoring();
     fetchRings(2);
     fetchHistory();
+    fetchModels();
     const timer = setInterval(() => fetchMonitoring(), 60000);
     return () => clearInterval(timer);
   }, []);
@@ -238,6 +302,46 @@ export default function MlIntelligencePanel() {
       {loadError && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{loadError}</div>
       )}
+
+      <div className="rounded-xl border border-slate-200 p-4">
+        <h3 className="text-base font-semibold text-slate-900">Model Observatory</h3>
+        <p className="mt-1 text-xs text-slate-500">
+          Independent models from GET /api/v1/models (experimental models remain unavailable until trained).
+        </p>
+        {modelsError && <p className="mt-2 text-xs text-red-600">{modelsError}</p>}
+        {!modelsError && models.length === 0 ? (
+          <p className="mt-2 text-xs text-slate-500">No model registry entries loaded.</p>
+        ) : (
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            {models.map((m) => (
+              <button
+                key={m.model_id}
+                type="button"
+                onClick={() => setSelectedModelId(m.model_id)}
+                className={`rounded-lg border p-3 text-left text-xs transition ${
+                  selectedModelId === m.model_id
+                    ? "border-slate-900 bg-slate-50 ring-1 ring-slate-900"
+                    : "border-slate-200 hover:border-slate-400"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="font-mono text-slate-900">{m.model_id}</strong>
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                      m.artifact_available ? BADGE.LOW : BADGE.UNKNOWN
+                    }`}
+                  >
+                    {m.model_status}
+                  </span>
+                </div>
+                <p className="mt-1 text-slate-600">
+                  Dataset: <span className="font-mono">{m.dataset_id}</span> · v{m.model_version}
+                </p>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       {metrics && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -744,6 +848,67 @@ export default function MlIntelligencePanel() {
         )}
       </div>
       <FraudNetworkGraph rings={rings} />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-slate-200 p-4">
+          <h3 className="text-base font-semibold text-slate-900">SMS Scam Analyzer</h3>
+          <p className="mt-1 text-xs text-slate-500">POST /api/v1/scam/sms/analyze (explainable heuristic detection).</p>
+          <textarea
+            value={smsText}
+            onChange={(e) => setSmsText(e.target.value)}
+            placeholder="Paste SMS text to analyze…"
+            rows={3}
+            className="mt-2 w-full rounded-lg border border-slate-300 p-2 text-sm"
+          />
+          <button
+            type="button"
+            onClick={runSmsAnalyze}
+            disabled={smsLoading || !smsText.trim()}
+            className="mt-2 rounded-lg bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+          >
+            {smsLoading ? "Analyzing…" : "Analyze SMS"}
+          </button>
+          {smsError && <p className="mt-2 text-xs text-red-600">{smsError}</p>}
+          {smsResult && (
+            <div className="mt-3 space-y-1 rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
+              <p>
+                <strong>{smsResult.threat_type}</strong> · Score: <strong>{smsResult.risk_score}/100</strong> ·
+                Feed: <strong>{smsResult.external_feed_status}</strong>
+              </p>
+              <p>Source: <span className="font-mono">{smsResult.detection_source}</span> · Review: <strong>{smsResult.requires_human_review ? "Required" : "No"}</strong></p>
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-slate-200 p-4">
+          <h3 className="text-base font-semibold text-slate-900">Phishing URL Analyzer</h3>
+          <p className="mt-1 text-xs text-slate-500">POST /api/v1/scam/url/analyze (URLs are never visited).</p>
+          <input
+            type="text"
+            value={urlInput}
+            onChange={(e) => setUrlInput(e.target.value)}
+            placeholder="https://example.com/verify"
+            className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+          <button
+            type="button"
+            onClick={runUrlAnalyze}
+            disabled={urlLoading || !urlInput.trim()}
+            className="mt-2 rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+          >
+            {urlLoading ? "Checking…" : "Analyze URL"}
+          </button>
+          {urlError && <p className="mt-2 text-xs text-red-600">{urlError}</p>}
+          {urlResult && (
+            <div className="mt-3 space-y-1 rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
+              <p>
+                <strong>{urlResult.threat_type}</strong> · Score: <strong>{urlResult.risk_score}/100</strong> ·
+                PhishTank Feed: <strong>{urlResult.external_feed_status}</strong>
+              </p>
+              <p className="text-slate-500">URL was not visited. Missing from PhishTank never guarantees safety.</p>
+            </div>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

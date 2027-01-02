@@ -168,3 +168,25 @@ test("FraudNetworkGraph filters by Payees and Devices", async ({ page }) => {
   await expect(page.getByRole("button", { name: /mule@upi/i })).toHaveCount(0);
 });
 
+test("SMS and Phishing URL analyzers display API findings and unavailable feed status", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("rekha_token", "e2e_tok"));
+  await page.route("**/api/v1/ml/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [], model_loaded: true }) }));
+  await page.route("**/api/v1/graph/rings*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ backend: "in_memory_fallback", shared_payees: [], shared_devices: [] }) }));
+  await page.route("**/api/v1/intelligence/history*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) }));
+  await page.route("**/api/v1/scam/sms/analyze", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ threat_type: "HIGH_RISK_SMS_SCAM", risk_score: 85, detection_source: "rekha_sms_engine_v1", external_feed_status: "unavailable", requires_human_review: true }) })
+  );
+  await page.route("**/api/v1/scam/url/analyze", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ threat_type: "PHISHING_URL_SUSPECTED", risk_score: 30, external_feed_status: "unavailable" }) })
+  );
+
+  await page.goto("/intelligence");
+  await page.getByPlaceholder("Paste SMS text to analyze…").fill("Share OTP now");
+  await page.getByRole("button", { name: "Analyze SMS" }).click();
+  await expect(page.getByText("HIGH_RISK_SMS_SCAM")).toBeVisible();
+
+  await page.getByPlaceholder("https://example.com/verify").fill("http://192.0.2.9/kyc");
+  await page.getByRole("button", { name: "Analyze URL" }).click();
+  await expect(page.getByText("PHISHING_URL_SUSPECTED")).toBeVisible();
+});
+
