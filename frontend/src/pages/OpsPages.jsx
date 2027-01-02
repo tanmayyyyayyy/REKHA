@@ -109,7 +109,12 @@ export function SignInPage() {
 }
 
 export function GuardianPage() {
-  const [lang, setLang] = useState("en");
+  const [lang, setLang] = useState(() => localStorage.getItem("rekha_language") === "hi" ? "hi" : "en");
+  useEffect(() => {
+    const onLanguage = (event) => setLang(event.detail === "hi" ? "hi" : "en");
+    window.addEventListener("rekha:language", onLanguage);
+    return () => window.removeEventListener("rekha:language", onLanguage);
+  }, []);
   const [status, setStatus] = useState("");
   const t = {
     en: {

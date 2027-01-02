@@ -149,7 +149,12 @@ function EntityList({ title, values }) {
 }
 
 export default function ScamScanner() {
-  const [lang, setLang] = useState("en");
+  const [lang, setLang] = useState(() => localStorage.getItem("rekha_language") === "hi" ? "hi" : "en");
+  useEffect(() => {
+    const onLanguage = (event) => setLang(event.detail === "hi" ? "hi" : "en");
+    window.addEventListener("rekha:language", onLanguage);
+    return () => window.removeEventListener("rekha:language", onLanguage);
+  }, []);
   const c = COPY[lang];
   const [mode, setMode] = useState("message");
   const [input, setInput] = useState("");

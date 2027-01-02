@@ -129,8 +129,14 @@ export default function LakshmanBank() {
   const [review, setReview] = useState(null);
   const [verified, setVerified] = useState(false);
   const [liquidateConfirm, setLiquidateConfirm] = useState(false);
-  const [language, setLanguage] = useState("en");
+  const [language, setLanguage] = useState(() => localStorage.getItem("rekha_language") === "hi" ? "hi" : "en");
   const copy = assessmentCopy[language];
+
+  useEffect(() => {
+    const onLanguage = (event) => setLanguage(event.detail === "hi" ? "hi" : "en");
+    window.addEventListener("rekha:language", onLanguage);
+    return () => window.removeEventListener("rekha:language", onLanguage);
+  }, []);
 
   useEffect(() => {
     if (!session) return;
