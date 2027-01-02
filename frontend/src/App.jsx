@@ -10,6 +10,7 @@ import LakshmanBank from "./pages/LakshmanBank";
 import PublicHome from "./pages/PublicHome";
 
 const StatementImport = lazy(() => import("./pages/StatementImport"));
+const ScamScanner = lazy(() => import("./pages/ScamScanner"));
 
 export default function App() {
   return (
@@ -17,6 +18,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<PublicHome />} />
         <Route path="/statements" element={<Suspense fallback={<p role="status">Opening statement workspace…</p>}><StatementImport /></Suspense>} />
+        <Route path="/scanner" element={<Suspense fallback={<p role="status">Opening scam scanner…</p>}><ScamScanner /></Suspense>} />
         <Route path="/check" element={<ProductHome />} />
         <Route path="/home" element={<PublicHome />} />
         <Route path="/guardian" element={<GuardianPage />} />

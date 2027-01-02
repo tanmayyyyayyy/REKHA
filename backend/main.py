@@ -7,13 +7,14 @@ import os
 import time
 import uuid
 from dataclasses import asdict
+from datetime import datetime, timezone
 from decimal import Decimal
 from threading import Lock
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from rekha_engine.auth import (
     AuthUser,
@@ -27,7 +28,7 @@ from rekha_engine.auth import (
     verify_password,
     verify_token,
 )
-from rekha_engine.db import Base, InvestigationCaseRow, PaymentCheckRow, SessionLocal, UserRow, engine
+from rekha_engine.db import Base, InvestigationCaseRow, PaymentCheckRow, ScamScanEvidenceRow, SessionLocal, UserRow, engine
 from rekha_engine.lakshman import bank_router
 from rekha_engine.layer1 import Layer1Request, TransactionType, assess_layer1
 from rekha_engine.layer2 import (
@@ -50,6 +51,7 @@ from rekha_engine.financial_profile import recipient_insights
 from rekha_engine.assessment_context import profile_assessment_context
 from rekha_engine.assessment_architecture import build_assessment_envelope
 from rekha_engine.v2_flags import V2Flags
+from rekha_engine.scam_scanner import MAX_SCAN_CHARS, PATTERNS, analyze_content
 from rekha_engine.partner import (
     PartnerContext,
     check_idempotency,
@@ -869,6 +871,31 @@ class MessageCheckPayload(BaseModel):
     lang: str = "en"
 
 
+class ScamScanPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    input_type: str = Field(pattern=r"^(message|screenshot|invoice|qr|url)$")
+    content: str = Field(min_length=1, max_length=MAX_SCAN_CHARS)
+    extraction: str = Field(default="user_provided_text", pattern=r"^(user_provided_text|browser_ocr|pdf_text|pdf_text_partial|qr_payload|url_input)$")
+
+
+class ScamEvidenceSavePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    scan_id: str = Field(pattern=r"^[A-Za-z0-9_-]{12,64}$")
+    input_type: str = Field(pattern=r"^(message|screenshot|invoice|qr|url)$")
+    indicator_codes: list[str] = Field(min_length=1, max_length=20)
+    consent: bool
+
+    @field_validator("indicator_codes")
+    @classmethod
+    def validate_codes(cls, codes: list[str]) -> list[str]:
+        allowed = {code for code, *_ in PATTERNS}
+        allowed.update({"LEGACY_SCAM_PHRASE", "URL_STRUCTURE_REVIEW"})
+        cleaned = list(dict.fromkeys(codes))
+        if any(code not in allowed for code in cleaned):
+            raise ValueError("Only scanner indicator codes can be saved")
+        return cleaned
+
+
 SCAM_PHRASES = (
     "digital arrest",
     "share your screen",
@@ -930,6 +957,85 @@ def check_scam_message(payload: MessageCheckPayload) -> dict[str, Any]:
         "matched_signals": [],
         "verdict": "No warning signs found. Still verify with your bank directly.",
     }
+
+
+def _scan_user(user: AuthUser) -> AuthUser:
+    if user.role not in ("payer", "admin"):
+        raise HTTPException(status_code=403, detail="A REKHA payer account is required")
+    if not V2Flags.from_env().multimodal_scanner:
+        raise HTTPException(status_code=404, detail="Multimodal scanner is disabled")
+    return user
+
+
+@app.post("/api/scam-scan")
+def run_scam_scan(payload: ScamScanPayload) -> dict[str, Any]:
+    if not V2Flags.from_env().multimodal_scanner:
+        raise HTTPException(status_code=404, detail="Multimodal scanner is disabled")
+    try:
+        return analyze_content(payload.content, payload.input_type,
+                               legacy_matcher=scam_message_hits, extraction=payload.extraction)
+    except ValueError as problem:
+        raise HTTPException(status_code=422, detail=str(problem)) from problem
+
+
+def _scan_evidence_dict(row: ScamScanEvidenceRow) -> dict[str, Any]:
+    created = row.created_at
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=timezone.utc)
+    return {
+        "scan_id": row.scan_id, "input_type": row.input_type,
+        "indicator_codes": list(row.indicators), "source": row.source,
+        "verification": "unverified_user_submitted_content",
+        "created_at": created.astimezone(timezone.utc).isoformat(),
+        "content_retained": False,
+    }
+
+
+@app.post("/api/scam-evidence")
+def save_scam_evidence(payload: ScamEvidenceSavePayload,
+                       user: AuthUser = Depends(get_current_user)) -> dict[str, Any]:
+    _scan_user(user)
+    if payload.consent is not True:
+        raise HTTPException(status_code=400, detail="Explicit consent is required to save scan evidence")
+    with SessionLocal() as db:
+        existing = db.get(ScamScanEvidenceRow, payload.scan_id)
+        if existing:
+            if existing.owner_uid != user.uid:
+                raise HTTPException(status_code=404, detail="Scan evidence not found")
+            return _scan_evidence_dict(existing)
+        row = ScamScanEvidenceRow(
+            scan_id=payload.scan_id, owner_uid=user.uid, input_type=payload.input_type,
+            indicators=payload.indicator_codes, source="local_rules",
+            created_at=datetime.now(timezone.utc),
+        )
+        db.add(row)
+        db.commit()
+        db.refresh(row)
+        return _scan_evidence_dict(row)
+
+
+@app.get("/api/scam-evidence")
+def list_scam_evidence(user: AuthUser = Depends(get_current_user)) -> list[dict[str, Any]]:
+    _scan_user(user)
+    with SessionLocal() as db:
+        rows = (db.query(ScamScanEvidenceRow).filter(ScamScanEvidenceRow.owner_uid == user.uid)
+                .order_by(ScamScanEvidenceRow.created_at.desc()).limit(100).all())
+        return [_scan_evidence_dict(row) for row in rows]
+
+
+@app.delete("/api/scam-evidence/{scan_id}")
+def delete_scam_evidence(scan_id: str,
+                         user: AuthUser = Depends(get_current_user)) -> dict[str, Any]:
+    _scan_user(user)
+    with SessionLocal() as db:
+        row = db.query(ScamScanEvidenceRow).filter(
+            ScamScanEvidenceRow.scan_id == scan_id, ScamScanEvidenceRow.owner_uid == user.uid,
+        ).first()
+        if not row:
+            raise HTTPException(status_code=404, detail="Scan evidence not found")
+        db.delete(row)
+        db.commit()
+    return {"deleted": True, "scan_id": scan_id}
 
 
 class AnalystFeedbackPayload(BaseModel):
@@ -1180,6 +1286,7 @@ def clear_simulated_bank_feed(user: AuthUser = Depends(require_role("admin"))) -
 class PaymentCheckPayload(Layer1Payload):
     request_message: str = Field(default="", max_length=2000)
     invoice_payee: str = Field(default="", max_length=100)
+    scan_evidence_ids: list[str] = Field(default_factory=list, max_length=20)
 
 
 @app.post("/api/checks")
@@ -1193,6 +1300,23 @@ def create_payment_check(
     loopback = bool(request.client and request.client.host in {"127.0.0.1", "::1", "localhost"})
     if authorization:
         uid = get_current_user(authorization).uid
+    saved_scan_records: list[ScamScanEvidenceRow] = []
+    if payload.scan_evidence_ids:
+        if uid == "anon":
+            raise HTTPException(status_code=401, detail="Sign in to attach saved scan evidence")
+        user = get_current_user(authorization)
+        if user.role not in ("payer", "admin"):
+            raise HTTPException(status_code=403, detail="A REKHA payer account is required")
+        if not V2Flags.from_env().multimodal_scanner:
+            raise HTTPException(status_code=404, detail="Multimodal scanner is disabled")
+        ids = list(dict.fromkeys(payload.scan_evidence_ids))
+        with SessionLocal() as db:
+            saved_scan_records = (db.query(ScamScanEvidenceRow).filter(
+                ScamScanEvidenceRow.owner_uid == uid,
+                ScamScanEvidenceRow.scan_id.in_(ids),
+            ).all())
+        if len(saved_scan_records) != len(ids):
+            raise HTTPException(status_code=404, detail="One or more saved scan observations were not found")
     profile_context = _unavailable_profile_context("signed_out", "Sign in and enable personal profile features to use saved statement history.")
     profile_baseline = None
     if uid != "anon" and loopback and V2Flags.from_env().payment_insights:
@@ -1211,7 +1335,7 @@ def create_payment_check(
     elif not V2Flags.from_env().payment_insights:
         profile_context = _unavailable_profile_context("disabled", "Personal profile assessment is disabled by feature flags.")
 
-    l1_data = payload.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events", "lang", "request_message", "invoice_payee", "user_median_amount", "is_new_beneficiary"})
+    l1_data = payload.model_dump(exclude={"told_keep_secret", "asked_screen_share", "sequence_events", "lang", "request_message", "invoice_payee", "user_median_amount", "is_new_beneficiary", "scan_evidence_ids"})
     # Prior REKHA checks are not proof that a payment was completed. Only an
     # exact owner-scoped statement recipient match informs familiarity.
     l1_data["user_median_amount"] = profile_baseline
@@ -1326,6 +1450,18 @@ def create_payment_check(
         )}
         for code in reason_codes
     ]
+    saved_scan_evidence = []
+    for scan_row in saved_scan_records:
+        scan_record = _scan_evidence_dict(scan_row)
+        saved_scan_evidence.append(scan_record)
+        for code in scan_record["indicator_codes"]:
+            evidence.append({
+                "code": code,
+                "source": "customer_saved_scan",
+                "observation_id": scan_row.scan_id,
+                "observed_at": scan_record["created_at"],
+                "what": "Customer attached a saved scan observation. The submitted content and sender remain unverified.",
+            })
     amount_minor = int((Decimal(str(res.amount)) * 100).quantize(Decimal("1")))
     p95_minor = profile_context.get("historical_p95_minor")
     historical_outlier = (profile_context.get("status") == "available"
@@ -1366,6 +1502,7 @@ def create_payment_check(
     assessment_context = {
         "score_basis": "rule_based_heuristic_not_probability",
         "profile": profile_context,
+        "saved_scan_evidence": saved_scan_evidence,
         "observed_sources": [
             *(["payment input"]),
             *(["submitted message or invoice comparison"] if context else []),
@@ -1395,6 +1532,8 @@ def create_payment_check(
             scam_inputs.append("customer_safety_answers")
         if report_count:
             scam_inputs.append("community_reports")
+        if saved_scan_evidence:
+            scam_inputs.append("saved_scan_observation")
         assessment_context["hybrid_assessment"] = build_assessment_envelope(
             assessment_id=check_id,
             transaction_domain="upi_payment",

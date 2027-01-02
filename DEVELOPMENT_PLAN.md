@@ -276,3 +276,28 @@ missing features, and the no-prediction invariant. Verification: 92 backend
 tests, 16 frontend tests, 7 ML workspace checks, production build, and
 migration-head check passed. Current branch:
 `codex/rekha-2-phase-4c-model-readiness`; no push or main merge.
+
+## Phase 5 — multimodal scam scanner (implemented locally)
+
+Created a lazy `/scanner` page for text/email, screenshots, PDFs/invoices, QR
+images, and URLs. Text-based analysis reuses the existing message phrase
+checker and adds transparent English/Hindi/Hinglish patterns, entity mentions,
+and URL structure parsing without network requests. Browser-side PDF.js,
+Tesseract.js, and the existing `html5-qrcode` dependency handle local document,
+image, and QR extraction. Extracted text remains editable. Audio transcription
+and pretrained scam classification are not implemented; no classifier is
+claimed. Tesseract language data is fetched from its configured public CDN on
+first use, but customer files stay in browser memory.
+
+Consent-saved evidence stores only allowlisted indicator codes, input kind,
+owner, source label and server save time. It is owner-scoped, deletable, and can
+be explicitly attached to a payment review as unverified context. It does not
+change payment scores or decisions. Added a scanner evidence migration and
+made the existing `0003` migration handle a clean database that previously
+failed because its assumed `payment_checks` table was not created by `0001` or
+`0002`.
+
+The detailed implementation, privacy boundary, feature flags, manual
+walkthrough, test results and measured local text-analysis latency are in
+`docs/phase-5-multimodal-scanner.md`. Phase 5 remains local and is not pushed;
+Phase 6 is not started.

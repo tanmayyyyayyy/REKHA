@@ -11,6 +11,7 @@ import {
   PhoneCall,
   AlertOctagon,
   Flag,
+  ScanSearch,
   X,
   Menu,
 } from "lucide-react";
@@ -23,6 +24,7 @@ const SIDEBAR_COPY = {
     tagline: "Lakshman Rekha for your money",
     overview: "Overview",
     check: "Payment Check",
+    scanner: "Scam Scanner",
     demo: "Demo Centre",
     intel: "Intelligence Lab",
     cases: "Investigation Queue",
@@ -38,6 +40,7 @@ const SIDEBAR_COPY = {
     tagline: "आपके पैसों के लिए लक्ष्मण रेखा",
     overview: "मुख्य पृष्ठ",
     check: "पेमेंट जांच",
+    scanner: "स्कैम स्कैनर",
     demo: "डेमो केंद्र",
     intel: "इंटेलिजेंस लैब",
     cases: "जांच कतार",
@@ -144,6 +147,7 @@ const SIDEBAR_COPY = {
 const NAV = [
   { to: "/", key: "overview", icon: ShieldCheck },
   { to: "/check", key: "check", icon: ShieldCheck },
+  { to: "/scanner", key: "scanner", icon: ScanSearch },
   { to: "/demo", key: "demo", icon: PlayCircle },
   { to: "/intelligence", key: "intel", icon: BrainCircuit },
   { to: "/cases", key: "cases", icon: FolderSearch },
@@ -210,7 +214,7 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
               }
             >
               <Icon className="w-4 h-4 shrink-0" />
-              <span>{s[key]}</span>
+              <span>{s[key] || SIDEBAR_COPY.en[key]}</span>
             </NavLink>
           ))}
         </nav>
@@ -260,7 +264,7 @@ export default function SidebarLayout({ title, subtitle, lang = "en", children }
                 }
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                {!collapsed && <span>{s[key]}</span>}
+                {!collapsed && <span>{s[key] || SIDEBAR_COPY.en[key]}</span>}
               </NavLink>
             ))}
           </nav>

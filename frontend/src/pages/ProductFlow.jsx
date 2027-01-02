@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { QrCode, ShieldAlert, CheckCircle2, Share2, Clock, Volume2 } from "lucide-react";
 import SidebarLayout from "../components/SidebarLayout";
 
@@ -672,6 +673,7 @@ const SOURCES = {
   payment_input: ["Payment check", "भुगतान जांच"],
   statement_profile: ["Saved statement profile", "सहेजी गई स्टेटमेंट प्रोफ़ाइल"],
   submitted_message: ["Submitted message", "दिया गया संदेश"],
+  customer_saved_scan: ["Saved scan observation (unverified)", "सहेजा स्कैन संकेत (अपुष्ट)"],
 };
 const ANSWERS = { ACTIVE_CALL: "callReason", TOLD_KEEP_SECRET: "secretReason", ASKED_SCREEN_SHARE: "screenReason" };
 
@@ -730,12 +732,14 @@ function YesNoRow({ label, value, onChange, yesLabel, noLabel, showError, errorT
 }
 
 export function ProductHome() {
+  const location = useLocation();
   const [lang, setLang] = useState("en");
-  const [upiInput, setUpiInput] = useState("");
-  const [amount, setAmount] = useState("");
+  const [upiInput, setUpiInput] = useState(() => String(location.state?.scannerPayee || ""));
+  const [amount, setAmount] = useState(() => String(location.state?.scannerAmount || ""));
   const [note, setNote] = useState("");
-  const [requestMessage, setRequestMessage] = useState("");
-  const [invoicePayee, setInvoicePayee] = useState("");
+  const [requestMessage, setRequestMessage] = useState(() => String(location.state?.scannerContent || "").slice(0, 2000));
+  const [scanEvidenceIds, setScanEvidenceIds] = useState(() => Array.isArray(location.state?.scanEvidenceIds) ? location.state.scanEvidenceIds : []);
+  const [invoicePayee, setInvoicePayee] = useState(() => String(location.state?.scannerInvoicePayee || ""));
   const [onCall, setOnCall] = useState(null);
   const [keepSecret, setKeepSecret] = useState(null);
   const [screenShare, setScreenShare] = useState(null);
@@ -918,6 +922,7 @@ export function ProductHome() {
           amount: Number(amount) || 0,
           note,
           request_message: requestMessage,
+          scan_evidence_ids: scanEvidenceIds,
           invoice_payee: invoicePayee,
           active_unknown_call: onCall,
           told_keep_secret: keepSecret,
@@ -951,6 +956,7 @@ export function ProductHome() {
     setAmount("");
     setNote("");
     setRequestMessage("");
+    setScanEvidenceIds([]);
     setInvoicePayee("");
     setOnCall(null);
     setKeepSecret(null);
@@ -1193,6 +1199,10 @@ export function ProductHome() {
                             ? (lang === "hi" ? "सुविधा बंद है।" : "feature disabled.")
                             : (lang === "hi" ? "उपलब्ध नहीं।" : "unavailable.")}
                     {lang === "hi" ? " नियम-आधारित स्कोर संभावना नहीं है और इस जांच में लाइव बैंक या डिवाइस की पुष्टि शामिल नहीं है।" : " The rule score is not a probability; this check has no live bank or device verification."}
+                  </p>}
+                  {!!result.assessment_context?.saved_scan_evidence?.length && <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="note">
+                    {lang === "hi" ? "आपके चुने हुए स्कैन संकेत शामिल हैं। संदेश और भेजने वाले की स्वतंत्र पुष्टि नहीं हुई; इन्हें अकेले धोखाधड़ी का प्रमाण न मानें।" :
+                      "Your selected scan observations are included. The content and sender were not independently verified; these observations alone do not prove fraud."}
                   </p>}
                   {import.meta.env.VITE_REKHA_V2_HYBRID_ASSESSMENT === "true" &&
                     result.assessment_context?.hybrid_assessment?.model && <p className="text-xs text-slate-700" role="note">
