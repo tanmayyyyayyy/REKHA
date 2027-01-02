@@ -201,6 +201,28 @@ def test_ml_router_rate_limiter_enforces_429():
     assert exc.value.status_code == 429
 
 
+def test_persistent_monitoring_and_health():
+    from monitoring_store import get_monitoring_health, get_monitoring_summary, record_monitoring_event
+
+    assert record_monitoring_event(event_type="prediction", risk_level="LOW", latency_ms=1.5) is True
+    assert record_monitoring_event(event_type="investigation", risk_level="HIGH", recommended_action="HOLD_FOR_REVIEW", human_approval_required=True) is True
+    summary = get_monitoring_summary()
+    assert summary["prediction_count"] >= 1
+    assert summary["investigation_count"] >= 1
+    health = get_monitoring_health("in_memory_fallback")
+    assert health["database"]["status"] == "ok"
+    assert health["graph"]["status"] == "fallback_only"
+
+    from monitoring_store import get_monitoring_history
+
+    daily = get_monitoring_history(interval="daily")
+    assert daily["interval"] == "daily"
+    assert daily["bucket_count"] >= 1
+    hourly = get_monitoring_history(interval="hourly")
+    assert hourly["interval"] == "hourly"
+    assert hourly["bucket_count"] >= 1
+
+
 def test_multihop_graph_traversal():
     from ml_pipeline.neo4j_adapter import FraudGraphAdapter
 
